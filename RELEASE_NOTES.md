@@ -1,14 +1,14 @@
-# ShowDesk 1.2.0
+# ShowDesk 1.3.0
 
-ShowDesk 1.2 brings Beta improvements to the stable app, with more dependable monitoring and flexible multi-window workflows.
+ShowDesk 1.3 adds a printable ATEM patch list and gives you more control over how much routing detail appears in Signal Explorer.
 
 ## What’s new
 
-- Open workspaces in separate windows, restore them on launch, and arrange them with your computer’s window tiling.
-- Customize keyboard shortcuts, including ⌘F for full screen on Mac.
-- Signal Explorer highlights only the selected route and keeps active Program and Preview paths clear.
-- Viewer reconnects and HyperDeck status updates are more dependable.
-- Reference imports work more reliably, with other minor bug fixes.
+- Export a formatted ATEM patch list as a printable PDF.
+- Show all, dim, or hide unlinked sources and outputs in Signal Explorer.
+- Buttons and selected controls share a clearer, more consistent style.
+- Program, Preview, and selected M/E states are easier to read at a glance.
+- Minor bug fixes and refinements.
 
 ## Downloads
 

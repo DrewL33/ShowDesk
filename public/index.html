@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ShowDesk — v1.2.0</title>
+<title>ShowDesk — v1.3.0</title>
 <script>(()=>{const params=new URLSearchParams(location.search),context=window.SHOWDESK_UNDOCKED_CONTEXT||{workspace:params.get("workspace"),connectionMode:params.get("connectionMode"),connectionHost:params.get("connectionHost")};if(context.workspace&&["host","viewer"].includes(context.connectionMode))document.documentElement.classList.add("undockedStartup")})();</script>
 <link rel="stylesheet" href="/styles.css">
 
@@ -18,8 +18,8 @@
  <div id="modeChoice">
   <p>Choose how this computer will connect to ShowDesk.</p>
   <div class="connectionModeGrid">
-   <button class="connectionModeCard" data-action="choose-host"><b>HOST</b><span>Connect this computer directly to an ATEM and share read-only ShowDesk state with viewers on your network.</span><em>CONTINUE →</em></button>
-   <button class="connectionModeCard" data-action="choose-viewer"><b>VIEWER</b><span>Connect to a ShowDesk Host and view its live switcher information.</span><em>CONTINUE →</em></button>
+   <article class="connectionModeCard"><b>HOST</b><span>Connect this computer directly to an ATEM and share read-only ShowDesk state with viewers on your network.</span><button class="tinyAction primaryAction" type="button" data-action="choose-host">CONTINUE →</button></article>
+   <article class="connectionModeCard"><b>VIEWER</b><span>Connect to a ShowDesk Host and view its live switcher information.</span><button class="tinyAction primaryAction" type="button" data-action="choose-viewer">CONTINUE →</button></article>
   </div>
  </div>
  <div id="hostSetup" hidden>
@@ -64,7 +64,7 @@
 
 <section class="signalPage"><div class="signalWorkspace explorerWorkspace">
  <div class="signalWorkspaceHead"><div><h2>SIGNAL EXPLORER</h2><p>Hover to preview a trace. Click to pin it; clear the pin to resume hover tracing.</p></div><button class="workspaceUndockButton" type="button" data-action="undock-workspace" data-undock-workspace="signal" aria-label="Open Signal Explorer in a separate window" title="Open Signal Explorer in a separate window"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8"/><path d="M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>OPEN IN WINDOW</span></button></div>
- <div class="explorerToolbar"><input id="signalSearch" class="destinationSearch signalSearch" type="search" placeholder="Find a source or destination…" data-input-action="signal-search"><span class="overviewLiveLabel">● LIVE OVERVIEW</span><label class="explorerDimToggle"><input id="explorerDimUnlinked" type="checkbox" checked data-change-action="explorer-highlight"> DIM UNLINKED</label><div class="explorerTraceControls"><details class="explorerLegend"><summary>LINE LEGEND</summary><div class="explorerLegendPopup"><div><i class="legendStroke program"></i><span>Program — red</span></div><div><i class="legendStroke preview"></i><span>Preview — blue</span></div><div><i class="legendStroke assigned"></i><span>Assigned / not confirmed on-air — yellow dashed</span></div><div><i class="legendStroke routing"></i><span>Other routing — slate</span></div></div></details><button id="explorerClearButton" type="button" class="tinyAction explorerClearButton" data-action="clear-trace" hidden>✕ CLEAR TRACE</button></div><button class="tinyAction" type="button" data-action="zoom-out">−</button><button class="tinyAction" type="button" data-action="zoom-fit">FIT</button><button class="tinyAction" type="button" data-action="zoom-in">+</button></div>
+ <div class="explorerToolbar"><input id="signalSearch" class="destinationSearch signalSearch" type="search" placeholder="Find a source or destination…" data-input-action="signal-search"><span class="overviewLiveLabel">● LIVE OVERVIEW</span><div class="explorerVisibilityControl"><span class="explorerVisibilityLabel">VISIBILITY</span><div class="explorerVisibilityDropdown" id="explorerVisibilitySelector"><button id="explorerVisibilityTrigger" class="explorerVisibilityTrigger" type="button" aria-label="Source and output visibility: Show all" aria-haspopup="listbox" aria-expanded="false" aria-controls="explorerVisibilityOptions" data-action="explorer-visibility-menu"><span id="explorerVisibilityLabel">Show all</span><span class="explorerSelectChevron" aria-hidden="true"></span></button><div id="explorerVisibilityOptions" class="explorerVisibilityOptions" role="listbox" aria-label="Source and output visibility" hidden><button type="button" role="option" data-explorer-visibility="all" aria-selected="true">Show all</button><button type="button" role="option" data-explorer-visibility="dim" aria-selected="false">Dim unlinked</button><button type="button" role="option" data-explorer-visibility="hide" aria-selected="false">Hide unlinked</button></div></div><input id="explorerVisibility" type="hidden" value="all"></div><div class="explorerTraceControls"><details class="explorerLegend"><summary>LINE LEGEND</summary><div class="explorerLegendPopup"><div><i class="legendStroke program"></i><span>Program — red</span></div><div><i class="legendStroke preview"></i><span>Preview — blue</span></div><div><i class="legendStroke assigned"></i><span>Assigned / not confirmed on-air — yellow dashed</span></div><div><i class="legendStroke routing"></i><span>Other routing — slate</span></div></div></details><button id="explorerClearButton" type="button" class="tinyAction explorerClearButton" data-action="clear-trace" hidden>✕ CLEAR TRACE</button></div><button class="tinyAction" type="button" data-action="zoom-out">−</button><button class="tinyAction" type="button" data-action="zoom-fit">FIT</button><button class="tinyAction" type="button" data-action="zoom-in">+</button></div>
  <div class="explorerLayout"><main class="explorerMain"><div id="explorerCanvas"></div></main></div>
  <div id="explorerDetails" class="explorerDetails">Hover any node to inspect its signal path.</div>
  </div></section>
@@ -73,7 +73,7 @@
  <div class="workspacePageActionRow"><button class="workspaceUndockButton" type="button" data-action="undock-workspace" data-undock-workspace="engineering" aria-label="Open Inspect in a separate window" title="Open Inspect in a separate window"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8"/><path d="M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>OPEN IN WINDOW</span></button></div>
  <div class="health" id="engHealth"><div class="dot"></div><div><b>INSPECT WORKSPACE</b><div class="detail">Surface exceptions and changes first; use raw state to trace the cause.</div></div><div class="spacer"></div><span id="engIssues">0 issues</span></div>
 
- <div class="panel inspectInputsPanel"><div class="head"><h2>INPUT INVENTORY</h2><span class="sub" id="inputCountLabel">available sources</span></div><div class="inputCompact" id="inputGrid"></div></div>
+ <div class="panel inspectInputsPanel"><div class="head"><h2>INPUT INVENTORY</h2><span class="sub" id="inputCountLabel">available sources</span><button class="tinyAction primaryAction" type="button" data-action="export-patch-list" aria-label="Export the ATEM patch list as a PDF" title="Export the ATEM patch list as a PDF">EXPORT PATCH LIST PDF</button></div><div class="inputCompact" id="inputGrid"></div></div>
  <div class="engSummary">
   <div class="panel"><div class="head"><h2>ATTENTION</h2><span class="sub">things worth looking at</span></div>
    <div class="attention" id="attention"></div></div><div class="panel referencePanel"><div class="head"><h2>SHOW REFERENCE</h2><span class="sub">expected state + reporting</span></div>
@@ -124,15 +124,21 @@
 <div id="whatsNewModal" class="whatsNewModal" hidden aria-modal="true" role="dialog" aria-labelledby="whatsNewTitle" aria-describedby="whatsNewSummary">
  <section class="whatsNewCard">
   <span class="updateEyebrow">SHOWDESK UPDATE</span>
-  <h2 id="whatsNewTitle">What’s new in ShowDesk 1.2.0</h2>
-  <p id="whatsNewSummary">A few improvements to make monitoring and multi-window workflows more dependable.</p>
+  <h2 id="whatsNewTitle">What’s new in ShowDesk 1.3.0</h2>
+  <p id="whatsNewSummary">A more readable Signal Explorer and an easier way to print your ATEM patch list.</p>
   <ul>
-   <li>Open workspaces in separate windows, restore them at launch, and use your computer’s window tiling.</li>
-   <li>Customize keyboard shortcuts, including ⌘F for full screen on Mac.</li>
-   <li>Follow only the selected route in Signal Explorer, with clearer live Program and Preview paths.</li>
-   <li>More reliable Viewer reconnects, HyperDeck status, and reference imports.</li>
+   <li>Export a formatted ATEM patch list as a printable PDF.</li>
+   <li>Show all, dim, or hide unlinked sources and outputs in Signal Explorer.</li>
+   <li>See selected tabs, M/Es, Program, and Preview states more clearly.</li>
   </ul>
   <div class="whatsNewActions"><button id="whatsNewDismiss" class="tinyAction primaryAction" type="button">GOT IT</button></div>
+</section>
+</div>
+<div id="patchListModal" class="patchListModal" hidden aria-modal="true" role="dialog" aria-labelledby="patchListTitle">
+ <section class="patchListDialog">
+  <header class="patchListHeader"><div><span class="patchListEyebrow">SHOWDESK · ATEM PATCH LIST</span><h2 id="patchListTitle">Switcher patch list</h2><p id="patchListMeta"></p></div><button class="tinyAction patchListClose" type="button" data-action="close-patch-list" aria-label="Close patch list">CLOSE</button></header>
+  <div id="patchListContent" class="patchListContent"></div>
+  <footer class="patchListActions"><span id="patchListSaveStatus" role="status">Choose a location to save the PDF.</span><button class="tinyAction primaryAction" type="button" data-action="print-patch-list">PRINT / SAVE PDF</button></footer>
  </section>
 </div>
 <div id="settingsModal" class="settingsModal" hidden aria-modal="true" role="dialog" aria-labelledby="settingsTitle">
@@ -217,20 +223,20 @@
     <div class="settingsFooter"><button class="settingsAction" type="button" data-action="save-reference-preferences">SAVE PREFERENCES</button><span id="settingsReferenceSaveStatus" role="status">Saved locally</span></div>
    </section>
    <section id="settingsSectionUpdates" class="settingsSection" hidden>
-    <h3>INSTALLED VERSION</h3><div class="settingsVersionLine"><strong>ShowDesk <span id="settingsVersion">1.2.0</span></strong><span id="settingsUpdateStatus">—</span></div>
+    <h3>INSTALLED VERSION</h3><div class="settingsVersionLine"><strong>ShowDesk <span id="settingsVersion">1.3.0</span></strong><span id="settingsUpdateStatus">—</span></div>
     <label class="settingsControlRow" for="settingsAutoUpdatesSecondary"><span>Check automatically on launch</span><input id="settingsAutoUpdatesSecondary" type="checkbox" data-change-action="auto-updates"></label>
     <div class="settingsFooter"><button class="settingsAction" type="button" data-action="check-updates">CHECK FOR UPDATES</button></div>
     <div class="settingsReleaseHeader"><h3>RECENT UPDATES</h3><p>New features and improvements in ShowDesk.</p></div>
     <div id="settingsReleaseNotes" class="settingsReleaseNotes" aria-live="polite"></div>
    </section>
    <section id="settingsSectionAbout" class="settingsSection settingsAbout" hidden>
-    <div class="settingsAboutBrand"><strong>ShowDesk</strong><span id="settingsBuild">Version 1.2.0</span></div>
+    <div class="settingsAboutBrand"><strong>ShowDesk</strong><span id="settingsBuild">Version 1.3.0</span></div>
     <p class="settingsAboutSummary">ATEM monitoring and signal diagnostics.</p>
     <button class="settingsRepository" type="button" data-action="open-repository">GITHUB REPOSITORY ↗</button>
    </section>
   </div>
  </div>
 </div></div>
-<script src="/app.js"></script><div id="toast" class="toast"></div><script src="/transport.js"></script>
+<script src="/patch-list-pdf.js"></script><script src="/app.js"></script><div id="toast" class="toast"></div><script src="/transport.js"></script>
 </body>
 </html>

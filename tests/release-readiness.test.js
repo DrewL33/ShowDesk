@@ -9,7 +9,7 @@ assert.match(version,/^\d+\.\d+\.\d+$/,'Native release must use a stable semanti
 assert.ok(html.includes('id="settingsVersion">'+version+'</span>'),'Settings version must match native bundle');
 assert.ok(html.includes('id="settingsBuild">Version '+version+'</span>'),'About version must match native bundle');
 assert.ok(app.includes('window.SHOWDESK_CONFIG?.version||"'+version+'"'),'Displayed version must fall back to the generated build version');
-assert.ok(app.includes('config.channel!=="stable"||config.version!=="1.2.0"'),'The 1.2.0 announcement should appear only in the stable release');
+assert.ok(app.includes('config.channel!=="stable"||config.version!=="1.3.0"'),'The 1.3.0 announcement should appear only in the stable release');
 assert.ok(html.includes('id="whatsNewDismiss"')&&app.includes('localStorage.setItem(SHOWDESK_WHATS_NEW_KEY,"1")'),'The release announcement must be dismissible and remembered');
 assert.ok(workflow.includes('Verify published updater feed'),'Updater publishing must verify the live manifest');
 assert.ok(workflow.includes('Verify exactly three tester downloads'),'Field-test release must verify all downloads');

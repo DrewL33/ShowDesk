@@ -77,7 +77,7 @@ The Host serves a compact mobile page directly on the production network.
 2. Open the disk image on macOS and move ShowDesk to Applications, or run the Windows installer.
 3. Open ShowDesk and choose **Host** to connect directly to an ATEM, or **Viewer** to connect to a computer already running ShowDesk Host.
 
-ShowDesk 1.0 currently ships for Apple silicon Macs and 64-bit Windows. macOS and Windows may show their standard first-run warning for an independently distributed app. Download only from this repository’s Releases page.
+ShowDesk is available for Apple silicon and Intel Macs, plus 64-bit Windows. macOS and Windows may show their standard first-run warning for an independently distributed app. Download only from this repository’s Releases page.
 
 ## Use the mobile Viewer
 

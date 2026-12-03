@@ -38,6 +38,7 @@ let inspectInputsExpanded=false;
 function $(id){return document.getElementById(id)}
 
 let liveEngineering={inputs:[],mixEffects:[],downstreamKeyers:[],routing:[],productIdentifier:null,videoMode:null,topology:{},debug:null};
+let patchListPdfSections=[];
 const SHOWDESK_HYPERDECKS_KEY="showdesk.hyperdecks.v1";
 const SHOWDESK_HYPERDECK_ADDRESSES_KEY="showdesk.hyperdeck-known-addresses.v1";
 let hyperdeckConfigs=loadHyperdeckConfigs(),hyperdeckStates=[],remoteHyperdeckMonitoringEnabled=false;
@@ -122,7 +123,7 @@ function addHyperdeck(){if(isShowDeskViewer()){$("hyperdeckSettingsStatus").text
 function toggleDebug(){const el=$("atemDebug");if(!el)return;el.hidden=!el.hidden;if(!el.hidden)renderDebug()}
 function renderDebug(){const el=$("atemDebug");if(!el)return;el.textContent=JSON.stringify({productIdentifier:liveEngineering.productIdentifier,videoMode:liveEngineering.videoMode,topology:liveEngineering.topology,inputs:liveEngineering.inputs,mixEffects:liveEngineering.mixEffects,downstreamKeyers:liveEngineering.downstreamKeyers,auxRoutes:{...actual},rawExposedState:liveEngineering.debug},null,2)}
 function toast(msg){let t=$("toast");if(!t)return;t.textContent=msg;t.classList.add("show");clearTimeout(window.__toast);window.__toast=setTimeout(()=>t.classList.remove("show"),1100)}
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("whatsNewModal")&&!$("whatsNewModal").hidden)dismissWhatsNew();else if($("settingsModal")&&!$("settingsModal").hidden)closeShowDeskSettings()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("patchListModal")&&!$("patchListModal").hidden)closePatchList();else if($("whatsNewModal")&&!$("whatsNewModal").hidden)dismissWhatsNew();else if($("settingsModal")&&!$("settingsModal").hidden)closeShowDeskSettings()});
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.disabled)return;
  b.classList.remove("clickFlash");void b.offsetWidth;b.classList.add("clickFlash");
@@ -173,6 +174,7 @@ function saveShowDeskShortcuts(){try{localStorage.setItem(SHOWDESK_SHORTCUTS_KEY
 function shortcutDisplay(value){return value.split("+").map(part=>showDeskIsMac?({Meta:"⌘",Ctrl:"⌃",Alt:"⌥",Shift:"⇧",ArrowUp:"↑",ArrowDown:"↓",Backspace:"⌫",Enter:"↩",",":","}[part]||part):({Meta:"Win",ArrowUp:"↑",ArrowDown:"↓",Backspace:"Backspace",Enter:"Enter"}[part]||part)).join(showDeskIsMac?"":" + ")}
 function renderShowDeskShortcuts(){const root=$("settingsShortcutList");if(!root)return;root.innerHTML=SHOWDESK_SHORTCUTS.map(item=>`<div class="settingsShortcutRow"><span>${escapeShowDeskText(item.label)}</span><button class="settingsShortcutKey" type="button" data-action="capture-shortcut" data-shortcut-id="${item.id}" aria-label="Change shortcut for ${escapeShowDeskText(item.label)}">${showDeskShortcutCapture===item.id?"Press shortcut…":escapeShowDeskText(shortcutDisplay(showDeskShortcuts[item.id]))}</button></div>`).join("")}
 const SHOWDESK_RELEASE_NOTES=[
+ {version:"1.3.0",date:"December 3, 2026",groups:[{label:"Added",items:["Export a formatted ATEM patch list as a printable PDF.","Choose to show, dim, or hide unlinked sources and outputs in Signal Explorer."]},{label:"Improved",items:["Buttons and selected controls share a clearer, more consistent style.","Program, Preview, and selected M/E states are easier to read at a glance."]},{label:"Minor bug fixes",items:["Other small fixes and refinements."]}]},
  {version:"1.2.0",date:"November 9, 2026",groups:[{label:"Added",items:["Open workspaces in separate windows, restore them on launch, and use OS window tiling.","Customize keyboard shortcuts, including ⌘F for full screen on Mac."]},{label:"Improved",items:["Signal Explorer highlights only the selected route and keeps active Program and Preview paths clear.","Viewer reconnects and HyperDeck status updates are more dependable."]},{label:"Minor bug fixes",items:["Improved compatibility when importing reference files and returning detached workspaces.","Other small fixes and refinements."]}]},
  {version:"1.2.0 Beta",date:"November 2, 2026",beta:true,groups:[{label:"Added",items:["Open workspaces in separate windows that share the same connection.","Restore detached workspaces and arrange windows with your computer’s tiling controls.","Choose your own keyboard shortcuts, including ⌘F for full screen on Mac."]},{label:"Improved",items:["Main and detached windows fit more cleanly into OS-provided tiles.","Returning a detached workspace keeps the main window on its current view.","Signal Explorer highlights only the selected route and keeps active Program and Preview paths easy to see.","Viewer windows recover more reliably when the Host reconnects.","HyperDeck status and timecode updates are clearer and more dependable."]},{label:"Minor bug fixes",items:["Improved compatibility when importing reference files.","Other small fixes and refinements."]}]},
  {version:"1.1.5",date:"October 25, 2026",groups:[{label:"Added",items:["Support for Intel Macs.","A clearer product guide with smaller screenshots you can open for a larger preview."]},{label:"Improved",items:["Signal Explorer route tracing and HyperDeck status details."]},{label:"Minor bug fixes",items:["Other small fixes and refinements."]}]},
@@ -248,6 +250,11 @@ function syncSettingsWorkspaceMenu(){
  if($("settingsWorkspaceLabel"))$("settingsWorkspaceLabel").textContent=settingsWorkspaceNames[current]||settingsWorkspaceNames.show;
  document.querySelectorAll("#settingsWorkspaceOptions [data-workspace]").forEach(option=>option.setAttribute("aria-selected",String(option.dataset.workspace===current)));
 }
+const explorerVisibilityLabels={all:"Show all",dim:"Dim unlinked",hide:"Hide unlinked"};
+function syncExplorerVisibilityMenu(){const value=$("explorerVisibility")?.value||"all",label=explorerVisibilityLabels[value]||explorerVisibilityLabels.all;if($("explorerVisibilityLabel"))$("explorerVisibilityLabel").textContent=label;if($("explorerVisibilityTrigger"))$("explorerVisibilityTrigger").setAttribute("aria-label","Source and output visibility: "+label);document.querySelectorAll("#explorerVisibilityOptions [data-explorer-visibility]").forEach(option=>option.setAttribute("aria-selected",String(option.dataset.explorerVisibility===value)))}
+function closeExplorerVisibilityMenu(){const menu=$("explorerVisibilityOptions"),trigger=$("explorerVisibilityTrigger");if(menu)menu.hidden=true;if(trigger)trigger.setAttribute("aria-expanded","false")}
+function toggleExplorerVisibilityMenu(){const menu=$("explorerVisibilityOptions"),trigger=$("explorerVisibilityTrigger");if(!menu||!trigger)return;const opening=menu.hidden;closeSettingsWorkspaceMenu();closeHyperdeckTimerMenus();closeExplorerVisibilityMenu();if(!opening)return;menu.hidden=false;trigger.setAttribute("aria-expanded","true");const active=menu.querySelector('[aria-selected="true"]');(active||menu.querySelector("button"))?.focus()}
+function chooseExplorerVisibility(value){if(!Object.hasOwn(explorerVisibilityLabels,value))return;const input=$("explorerVisibility");if(input)input.value=value;syncExplorerVisibilityMenu();closeExplorerVisibilityMenu();renderPaths();requestAnimationFrame(()=>explorerZoom(0));$("explorerVisibilityTrigger")?.focus()}
 const hyperdeckTimerOptionLabels={recordingElapsed:"Recording elapsed",frontDisplayTimecode:"Front display timecode",clipTimecode:"Clip / timeline timecode",recordingRemaining:"SSD record time remaining",none:"None"};
 function syncHyperdeckTimerMenus(){for(const which of ["primary","secondary"]){const value=showDeskPreferences[which==="primary"?"hyperdeckPrimaryTimer":"hyperdeckSecondaryTimer"],label=$(which==="primary"?"settingsHyperdeckPrimaryTimerLabel":"settingsHyperdeckSecondaryTimerLabel"),menu=$(which==="primary"?"settingsHyperdeckPrimaryTimerOptions":"settingsHyperdeckSecondaryTimerOptions");if(label)label.textContent=hyperdeckTimerOptionLabels[value]||hyperdeckTimerOptionLabels.frontDisplayTimecode;menu?.querySelectorAll(`[data-hyperdeck-timer="${which}"]`).forEach(option=>option.setAttribute("aria-selected",String(option.dataset.timerValue===value)))}}
 function closeHyperdeckTimerMenus(except=null){for(const which of ["primary","secondary"]){if(which===except)continue;const menu=$(which==="primary"?"settingsHyperdeckPrimaryTimerOptions":"settingsHyperdeckSecondaryTimerOptions"),trigger=$(which==="primary"?"settingsHyperdeckPrimaryTimer":"settingsHyperdeckSecondaryTimer");if(menu)menu.hidden=true;if(trigger)trigger.setAttribute("aria-expanded","false")}}
@@ -262,10 +269,10 @@ function toggleSettingsWorkspaceMenu(){
  if(opening){const active=menu.querySelector('[aria-selected="true"]');(active||menu.querySelector("button"))?.focus()}
 }
 function chooseSettingsWorkspace(value){changeDefaultWorkspace(value);syncSettingsWorkspaceMenu();closeSettingsWorkspaceMenu();$("settingsDefaultWorkspace")?.focus()}
-document.addEventListener("click",event=>{if(!$("settingsWorkspaceSelector")?.contains(event.target))closeSettingsWorkspaceMenu();if(!$("settingsHyperdeckPrimaryTimerSelector")?.contains(event.target)&&!$("settingsHyperdeckSecondaryTimerSelector")?.contains(event.target))closeHyperdeckTimerMenus()});
+document.addEventListener("click",event=>{if(!$("settingsWorkspaceSelector")?.contains(event.target))closeSettingsWorkspaceMenu();if(!$("settingsHyperdeckPrimaryTimerSelector")?.contains(event.target)&&!$("settingsHyperdeckSecondaryTimerSelector")?.contains(event.target))closeHyperdeckTimerMenus();if(!$("explorerVisibilitySelector")?.contains(event.target))closeExplorerVisibilityMenu()});
 document.addEventListener("keydown",event=>{
- const menu=[$("settingsWorkspaceOptions"),$("settingsHyperdeckPrimaryTimerOptions"),$("settingsHyperdeckSecondaryTimerOptions")].find(item=>item&&!item.hidden);if(!menu)return;
- if(event.key==="Escape"){event.preventDefault();if(menu.id==="settingsWorkspaceOptions"){closeSettingsWorkspaceMenu();$("settingsDefaultWorkspace")?.focus()}else{const which=menu.id.includes("Primary")?"primary":"secondary";closeHyperdeckTimerMenus();$(which==="primary"?"settingsHyperdeckPrimaryTimer":"settingsHyperdeckSecondaryTimer")?.focus()}return}
+ const menu=[$("settingsWorkspaceOptions"),$("settingsHyperdeckPrimaryTimerOptions"),$("settingsHyperdeckSecondaryTimerOptions"),$("explorerVisibilityOptions")].find(item=>item&&!item.hidden);if(!menu)return;
+ if(event.key==="Escape"){event.preventDefault();if(menu.id==="settingsWorkspaceOptions"){closeSettingsWorkspaceMenu();$("settingsDefaultWorkspace")?.focus()}else if(menu.id==="explorerVisibilityOptions"){closeExplorerVisibilityMenu();$("explorerVisibilityTrigger")?.focus()}else{const which=menu.id.includes("Primary")?"primary":"secondary";closeHyperdeckTimerMenus();$(which==="primary"?"settingsHyperdeckPrimaryTimer":"settingsHyperdeckSecondaryTimer")?.focus()}return}
  if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();const options=[...menu.querySelectorAll('[role="option"]')];const i=options.indexOf(document.activeElement);options[(i+(event.key==="ArrowDown"?1:-1)+options.length)%options.length]?.focus()}
 });
 function changeAutoConnectPreference(enabled){showDeskPreferences.autoConnect=!!enabled;saveShowDeskPreferences()}
@@ -507,7 +514,7 @@ function refreshShowDeskSettings(){
  if($("settingsDevice"))$("settingsDevice").textContent=connectedDevice?.name||connectedDevice?.productIdentifier||liveEngineering.productIdentifier||"—";
  if($("settingsAddress"))$("settingsAddress").textContent=connectedDevice?.ip||viewerConnectionContext?.ip||"—";
  if($("settingsDisconnect"))$("settingsDisconnect").disabled=!activeConnectionMode;
- if($("settingsVersion"))$("settingsVersion").textContent=showDeskUpdater.currentVersion||window.SHOWDESK_CONFIG?.version||"1.2.0"; if($("settingsBuild"))$("settingsBuild").textContent=`Version ${showDeskUpdater.currentVersion||window.SHOWDESK_CONFIG?.version||"1.2.0"}`;if($("settingsUpdateStatus"))$("settingsUpdateStatus").textContent=showDeskUpdater.phase==="current"?"UP TO DATE":showDeskUpdater.phase==="available"?"UPDATE AVAILABLE":showDeskUpdater.phase==="checking"?"CHECKING":showDeskUpdater.phase==="failed"?"CHECK FAILED":"READY";
+ if($("settingsVersion"))$("settingsVersion").textContent=showDeskUpdater.currentVersion||window.SHOWDESK_CONFIG?.version||"1.3.0"; if($("settingsBuild"))$("settingsBuild").textContent=`Version ${showDeskUpdater.currentVersion||window.SHOWDESK_CONFIG?.version||"1.3.0"}`;if($("settingsUpdateStatus"))$("settingsUpdateStatus").textContent=showDeskUpdater.phase==="current"?"UP TO DATE":showDeskUpdater.phase==="available"?"UPDATE AVAILABLE":showDeskUpdater.phase==="checking"?"CHECKING":showDeskUpdater.phase==="failed"?"CHECK FAILED":"READY";
 }
 function openShowDeskSettings(){refreshShowDeskSettings();updateReferenceUI();renderSavedConnectionChoices();renderSavedHyperdeckAddresses();renderShowDeskShortcuts();syncSettingsWorkspaceMenu();syncHyperdeckTimerMenus();syncHyperdeckTab();closeSettingsWorkspaceMenu();closeHyperdeckTimerMenus();if($("settingsAutoConnect"))$("settingsAutoConnect").checked=showDeskPreferences.autoConnect;if($("settingsHyperdeckEnabled"))$("settingsHyperdeckEnabled").checked=showDeskPreferences.hyperdeckMonitoring===true;changeAutomaticUpdateChecks(showDeskPreferences.automaticUpdateChecks);showSettingsSection("general");if(undockedWorkspace){const connectionTab=document.querySelector('[data-settings-tab="connections"]');if(connectionTab)connectionTab.hidden=true}$("settingsModal").hidden=false;document.documentElement.classList.add("settingsOpen")}
 function closeShowDeskSettings(){showDeskShortcutCapture=null;if($("settingsModal"))$("settingsModal").hidden=true;document.documentElement.classList.remove("settingsOpen")}
@@ -758,7 +765,7 @@ function clearReference(){
 async function exportLogReport(){
  const mismatches=getMismatches(),mes=liveEngineering.mixEffects||[],dsks=liveEngineering.downstreamKeyers||[],routing=liveEngineering.routing||[];
  const line=(label,value)=>label.padEnd(24," ")+(value??"—");
- const rows=["SHOWDESK SESSION REPORT","=======================","",line("ShowDesk version",showDeskUpdater.currentVersion||window.SHOWDESK_CONFIG?.version||"1.2.0"),line("Exported",new Date().toLocaleString()),line("ATEM",connectedDevice?.name||liveEngineering.productIdentifier||"Not connected"),line("Connection mode",activeConnectionMode||"Disconnected"),line("Connection state",!activeConnectionMode?"Disconnected":hostReconnecting||viewerReconnecting?"Reconnecting":"Connected"),line("Session started",new Date(sessionStartedAt).toLocaleString()),line("Session duration",Math.round((Date.now()-sessionStartedAt)/1000)+" seconds"),line("Link interruptions",connectionIncidents.interruptions),line("Link recoveries",connectionIncidents.recoveries),line("Connection failures",connectionIncidents.failures),line("ATEM IP",connectedDevice?.ip||"—"),line("Connection uptime",connectionStartedAt?Math.round((Date.now()-connectionStartedAt)/1000)+" seconds":"—"),line("Last health signal",lastHealthAt?new Date(lastHealthAt).toLocaleString():"—"),line("Video mode",liveEngineering.videoMode||"—"),line("Reported sources",(liveEngineering.inputs||[]).length),line("M/E buses",mes.length),"","CURRENT M/E STATE","-----------------"];
+ const rows=["SHOWDESK SESSION REPORT","=======================","",line("ShowDesk version",showDeskUpdater.currentVersion||window.SHOWDESK_CONFIG?.version||"1.3.0"),line("Exported",new Date().toLocaleString()),line("ATEM",connectedDevice?.name||liveEngineering.productIdentifier||"Not connected"),line("Connection mode",activeConnectionMode||"Disconnected"),line("Connection state",!activeConnectionMode?"Disconnected":hostReconnecting||viewerReconnecting?"Reconnecting":"Connected"),line("Session started",new Date(sessionStartedAt).toLocaleString()),line("Session duration",Math.round((Date.now()-sessionStartedAt)/1000)+" seconds"),line("Link interruptions",connectionIncidents.interruptions),line("Link recoveries",connectionIncidents.recoveries),line("Connection failures",connectionIncidents.failures),line("ATEM IP",connectedDevice?.ip||"—"),line("Connection uptime",connectionStartedAt?Math.round((Date.now()-connectionStartedAt)/1000)+" seconds":"—"),line("Last health signal",lastHealthAt?new Date(lastHealthAt).toLocaleString():"—"),line("Video mode",liveEngineering.videoMode||"—"),line("Reported sources",(liveEngineering.inputs||[]).length),line("M/E buses",mes.length),"","CURRENT M/E STATE","-----------------"];
  mes.forEach(me=>{rows.push(`M/E ${me.index}`,`  PROGRAM: ${me.pgm||"—"}`,`  PREVIEW: ${me.pvw||"—"}`,`  FTB: ${me.ftb?.isFullyBlack?"BLACK":me.ftb?.inTransition?"TRANSITION":"OFF"}`);(me.upstreamKeyers||[]).forEach((k,i)=>rows.push(`  USK ${i+1}: ${k.onAir?"ON AIR":"OFF"} | Fill: ${k.fill||"—"} | Key: ${k.key||"—"}`));});
  if(dsks.length){rows.push("","DOWNSTREAM KEYERS","-----------------");dsks.forEach((k,i)=>rows.push(`DSK ${i+1}: ${k.onAir?"ON AIR":"OFF"} | Fill: ${k.fill||"—"} | Key: ${k.key||"—"}`));}
  rows.push("","ROUTING / AUX ASSIGNMENTS","-------------------------");
@@ -775,6 +782,49 @@ async function exportLogReport(){
    else if(window.showSaveFilePicker){const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:"ShowDesk session report",accept:{"text/plain":[".txt"]}}]});const writable=await handle.createWritable();await writable.write(blob);await writable.close();toast("Log report saved");}
    else {const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);toast("Log report exported");}
  }catch(err){if(err?.name!=="AbortError")toast("Export failed");}
+}
+const PATCH_EXTERNAL_PORTS=[[1,"SDI"],[2,"HDMI"],[4,"Component"],[8,"Composite"],[16,"S-Video"],[32,"XLR"],[64,"AES/EBU"],[128,"RCA"],[256,"Internal"],[512,"TS jack"],[1024,"MADI"],[2048,"TRS jack"],[4096,"RJ45"]];
+const PATCH_INTERNAL_TYPES={0:"External input",1:"Black",2:"Color bars",3:"Color generator",4:"Media player fill",5:"Media player key",6:"SuperSource",7:"External direct",128:"M/E output",129:"AUX output",130:"Mask",131:"Multiview output",132:"Audio monitor output"};
+function patchPortLabel(input){const value=Number(input.externalPortType)||0,labels=PATCH_EXTERNAL_PORTS.filter(([bit])=>(value&bit)!==0).map(([,label])=>label);return labels.join(" / ")||PATCH_INTERNAL_TYPES[Number(input.internalPortType)]||"ATEM source"}
+function patchTable(headers,rows,emptyText){return `<div class="patchTableWrap"><table class="patchTable"><thead><tr>${headers.map(x=>`<th>${escapeShowDeskText(x)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(cell=>`<td>${escapeShowDeskText(cell||"—")}</td>`).join("")}</tr>`).join(""):`<tr><td class="patchEmpty" colspan="${headers.length}">${escapeShowDeskText(emptyText)}</td></tr>`}</tbody></table></div>`}
+function patchPreviewSection(section){return `<section class="patchSection"><h3>${escapeShowDeskText(section.title)}</h3><p class="patchSectionNote">${escapeShowDeskText(section.note||"")}</p>${patchTable(section.headers,section.rows,section.emptyText||"No entries reported.")}</section>`}
+function openPatchList(){
+ if(!activeConnectionMode){toast("Connect to an ATEM or ShowDesk Host to export its patch list.");return}
+ const inputs=liveEngineering.inputs||[],outputs=inputs.filter(x=>[128,129,131,132].includes(Number(x.internalPortType))),sources=inputs.filter(x=>!outputs.includes(x));
+ const mes=liveEngineering.mixEffects||[],physical=sources.filter(x=>Number(x.internalPortType)===0&&Number(x.externalPortType)>0),internal=sources.filter(x=>!physical.includes(x));
+ const meAccess=input=>{const mask=Number(input.meAvailability);if(!Number.isFinite(mask))return "—";const allowed=mes.filter(me=>(mask&(1<<(Number(me.index)-1)))!==0).map(me=>String(me.index));return allowed.join(", ")||"None"};
+ const sorted=items=>items.slice().sort((a,b)=>Number(a.id)-Number(b.id)),sourceRows=items=>sorted(items).map(x=>[String(x.id),x.name||`Source ${x.id}`]);
+ const inputKinds=[...new Set(physical.map(patchPortLabel))],availableMes=[...new Set(physical.flatMap(x=>meAccess(x)==="—"?[]:meAccess(x)==="None"?[]:meAccess(x).split(", ")))];
+ const externalSection={pageGroup:1,column:"left",title:"EXTERNAL INPUTS",note:`All inputs: ${inputKinds.join(", ")||"—"} | M/E access: ${availableMes.length?availableMes.join(", "):"—"}`,headers:["INPUT ID","SOURCE NAME"],rows:sourceRows(physical),emptyText:"No external inputs reported."};
+ const internalSection={pageGroup:1,column:"right",title:"INTERNAL / DIRECT SOURCES",note:"All sources: Internal | Access lists available M/Es",headers:["SOURCE ID","SOURCE NAME","M/E ACCESS"],rows:sorted(internal).map(x=>[String(x.id),x.name||`Source ${x.id}`,meAccess(x)]),emptyText:"No internal or direct sources reported."};
+ const routes=(liveEngineering.routing||[]).slice().sort((a,b)=>Number(a.busId??a.rawIndex??0)-Number(b.busId??b.rawIndex??0)),sourceForRoute=r=>r.route||r.source||r.value||"Unassigned",routeName=r=>r.name||r.label||`AUX ${Number(r.busId??r.rawIndex??0)+1}`,normalizeName=value=>String(value||"").trim().toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
+ const matchedRoutes=new Set(),outputRows=sorted(outputs).map(output=>{const name=output.name||`Output ${output.id}`,index=routes.findIndex(route=>!matchedRoutes.has(route)&&normalizeName(routeName(route))===normalizeName(name)),route=index<0?null:routes[index];if(route)matchedRoutes.add(route);return[String(output.id),name,route?sourceForRoute(route):"—"]});
+ routes.forEach(route=>{if(!matchedRoutes.has(route))outputRows.push(["—",routeName(route),sourceForRoute(route)])});
+ const outputSection={pageGroup:2,column:"left",title:"SWITCHER OUTPUTS + AUX SOURCE PATCHES",note:"All outputs: Internal | Dash = no AUX patch listed in source",headers:["OUTPUT ID","DESTINATION","AUX SOURCE PATCH"],rows:outputRows,emptyText:"No output destinations reported."};
+ const keyerRows=[];mes.forEach(me=>(me.upstreamKeyers||[]).forEach(keyer=>keyerRows.push([`M/E ${me.index} · USK ${keyer.index}`,keyer.type||"Keyer",keyer.fill||"—",keyer.key||"—"])));
+ const keyerSection={pageGroup:2,column:"right",title:"M/E KEYER PATCHES",note:"USK = upstream keyer | Source names match the directory above",headers:["ASSIGNMENT","TYPE","FILL SOURCE","KEY SOURCE"],rows:keyerRows,emptyText:"No M/E keyer patches reported."};
+ const dskRows=(liveEngineering.downstreamKeyers||[]).map(keyer=>[`DSK ${keyer.index}`,keyer.fill||"—",keyer.key||"—"]),dskSection={pageGroup:2,column:"right",title:"DOWNSTREAM KEYER PATCHES",note:"Fill and key assignments are retained exactly as listed.",headers:["ASSIGNMENT","FILL SOURCE","KEY SOURCE"],rows:dskRows,emptyText:"No downstream keyer patches reported."};
+ patchListPdfSections=[externalSection,internalSection,outputSection,keyerSection,dskSection];
+ const meta=$("patchListMeta");if(meta)meta.textContent=`${liveEngineering.productIdentifier||connectedDevice?.name||"ATEM switcher"} · Prepared ${new Date().toLocaleString()}`;
+ const content=$("patchListContent");if(content)content.innerHTML=`<div class="patchPreviewPage"><div>${patchPreviewSection(externalSection)}</div><div>${patchPreviewSection(internalSection)}</div></div><div class="patchPreviewPage"><div>${patchPreviewSection(outputSection)}</div><div>${patchPreviewSection(keyerSection)}${patchPreviewSection(dskSection)}</div></div>`;
+ $("patchListModal").hidden=false;document.documentElement.classList.add("patchListOpen");$("patchListModal").querySelector("[data-action='print-patch-list']")?.focus();
+}
+function closePatchList(){$("patchListModal").hidden=true;document.documentElement.classList.remove("patchListOpen")}
+async function printPatchList(){
+ const pdf=window.ShowDeskPatchPdf?.createPatchListPdf(patchListPdfSections,$("patchListMeta")?.textContent||""),filename=`ShowDesk Patch List ${new Date().toISOString().slice(0,10)}.pdf`,status=$("patchListSaveStatus");
+ if(!pdf){if(status)status.textContent="Could not prepare the PDF. Close and reopen the patch list, then try again.";toast("PDF preparation failed");return}
+ if(status)status.textContent="Choose where to save the PDF.";
+ try{
+  const invoke=window.__TAURI_INTERNALS__?.invoke;
+  if(typeof invoke==="function"){
+   const initialDirectory=localStorage.getItem("showdesk.patchList.lastDirectory")||null,result=await invoke("save_patch_list_pdf",{filename,contents:pdf,initialDirectory});
+   if(!result?.saved){if(status)status.textContent="Save canceled. No PDF was written.";return}
+   if(result.directory)localStorage.setItem("showdesk.patchList.lastDirectory",result.directory);
+   if(status)status.textContent=`PDF saved to ${result.path}`;toast("Patch list PDF saved");return;
+  }
+  if(window.showSaveFilePicker){const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:"PDF document",accept:{"application/pdf":[".pdf"]}}]});const writable=await handle.createWritable();await writable.write(new Blob([pdf],{type:"application/pdf"}));await writable.close();if(status)status.textContent=`PDF saved as ${handle.name}`;toast("Patch list PDF saved");return}
+  const link=document.createElement("a"),blob=new Blob([pdf],{type:"application/pdf"});link.href=URL.createObjectURL(blob);link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);if(status)status.textContent=`PDF download started: ${filename}`;toast("Patch list PDF downloaded");
+ }catch(error){if(error?.name==="AbortError"){if(status)status.textContent="Save canceled. No PDF was written.";return}console.error("Unable to save patch list PDF",error);if(status)status.textContent=`Could not save the PDF: ${error?.message||error}`;toast("Patch list PDF save failed")}
 }
 function renderActiveSources(){
  const el=$("activeSourceGrid");if(!el)return;
@@ -873,8 +923,8 @@ function explorerHighlight(){
  }
  svg.classList.toggle("is-filtered",!!active);
  const linked=new Set(graph.edges.flatMap(e=>[e.from,e.to]));
- const dimUnlinked=$("explorerDimUnlinked")?.checked!==false;
- svg.querySelectorAll("[data-signal-node]").forEach(el=>{el.classList.toggle("is-active",!active||active.has(el.dataset.signalNode));el.classList.toggle("is-unlinked",dimUnlinked&&!linked.has(el.dataset.signalNode));});
+ const visibility=$("explorerVisibility")?.value||"all";
+ svg.querySelectorAll("[data-signal-node]").forEach(el=>{el.classList.toggle("is-active",!active||active.has(el.dataset.signalNode));el.classList.toggle("is-unlinked",visibility==="dim"&&!linked.has(el.dataset.signalNode));});
  if(!activeEdges)activeEdges=new Set(graph.edges.map(e=>e.id));
  svg.querySelectorAll("[data-signal-edge]").forEach(el=>el.classList.toggle("is-active",activeEdges.has(el.dataset.signalEdge)));
  svg.querySelectorAll("[data-signal-halo]").forEach(el=>el.classList.toggle("is-active",activeEdges.has(el.dataset.signalHalo)));
@@ -938,7 +988,7 @@ function explorerBuildGraph(){
  routing.forEach((r,i)=>{const id=add("aux:"+(r.busId??r.protocolBusId??r.rawIndex??i),r.name||("ATEM Routing "+(i+1)),"destination","AUX / ROUTING");feed(r.sourceId,id,"routing")});
  return {nodes,edges,adjacency};
 }
-function explorerLayout(graph){
+function explorerLayout(graph,compact=false){
  const W=184,H=36,ROW=78,top=72,pos=new Map(),labels=[];
  const groups=[
   {type:"source",title:"EXTERNAL & OTHER SOURCES",limit:12},
@@ -952,7 +1002,8 @@ function explorerLayout(graph){
  const nodesByType=new Map(groups.map(group=>[group.type,[]]));
  graph.nodes.forEach(n=>nodesByType.get(n.type)?.push(n));
  groups.forEach(group=>{
-  const nodes=nodesByType.get(group.type)||[],banks=Math.max(1,Math.ceil(nodes.length/group.limit));
+  const nodes=nodesByType.get(group.type)||[],banks=Math.ceil(nodes.length/group.limit);
+  if(!banks)return;
   for(let bank=0;bank<banks;bank++){
    const x=cursor+bank*306;
    labels.push('<text class="overviewGroup" x="'+x+'" y="32">'+explorerEscape(group.title)+(bank?' · '+(bank+1):'')+'</text>');
@@ -960,7 +1011,8 @@ function explorerLayout(graph){
   nodes.forEach((n,i)=>pos.set(n.id,{x:cursor+Math.floor(i/group.limit)*306,y:top+(i%group.limit)*ROW}));
   cursor+=banks*306+90;
  });
- const height=Math.max(1120,...[...pos.values()].map(p=>p.y+H+Math.max(260,graph.edges.length*5+50)));
+ const minimumHeight=compact?560:1120;
+ const height=Math.max(minimumHeight,...[...pos.values()].map(p=>p.y+H+Math.max(260,graph.edges.length*5+50)));
  const width=cursor+W+40;
  return {pos,labels,height,width,W,H};
 }
@@ -1059,8 +1111,8 @@ function explorerDirectionMarker(points){
  const x=(best.a.x+best.b.x)/2,y=best.a.y,sign=best.b.x>best.a.x?1:-1;
  return "M"+(x-5*sign)+" "+(y-5)+" L"+x+" "+y+" L"+(x-5*sign)+" "+(y+5);
 }
-function explorerDraw(graph){
- const layout=explorerLayout(graph),{pos,labels,height,width,W,H}=layout;
+function explorerDraw(graph,compact=false){
+ const layout=explorerLayout(graph,compact),{pos,labels,height,width,W,H}=layout;
  const edges=graph.edges.slice().sort((a,b)=>a.id.localeCompare(b.id)),ports=new Map(),lanes=new Map();
  const columns=[...new Set([...pos.values()].map(p=>p.x))].sort((a,b)=>a-b);
  const reserve=key=>{const n=ports.get(key)||0;ports.set(key,n+1);return n};
@@ -1086,14 +1138,26 @@ function explorerDraw(graph){
  const fittedHeight=Math.min(height,Math.max(routedBottom+40,nodeBottom+30));
  return '<svg class="signalOverview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+fittedHeight+'" width="'+width+'" height="'+fittedHeight+'" data-width="'+width+'" data-height="'+fittedHeight+'" role="img" aria-label="Live ATEM signal overview">'+paths+labels.join("")+nodes+'</svg>';
 }
+function explorerPresentationGraph(graph,revealId=null){
+ if($("explorerVisibility")?.value!=="hide")return graph;
+ const linked=new Set(graph.edges.flatMap(edge=>[edge.from,edge.to]));
+ if(revealId)linked.add(revealId);
+ const nodes=graph.nodes.filter(node=>linked.has(node.id)),visible=new Set(nodes.map(node=>node.id));
+ return {...graph,nodes,edges:graph.edges.filter(edge=>visible.has(edge.from)&&visible.has(edge.to))};
+}
 function renderPaths(){
  const graph=explorerBuildGraph(),canvas=$("explorerCanvas");if(!canvas)return;
- const topology=graph.nodes.map(n=>n.id+"|"+n.label+"|"+n.group).join(";"),routing=graph.edges.map(e=>e.id+"|"+e.kind).sort().join(";");
+ const q=($("signalSearch")?.value||"").trim().toLowerCase(),match=q?graph.nodes.find(n=>n.label.toLowerCase().includes(q)):null;
+ if(q){explorerPinned=null;explorerHover=match?.id||null}
+ const linked=new Set(graph.edges.flatMap(edge=>[edge.from,edge.to]));
+ if($("explorerVisibility")?.value==="hide"&&!q&&explorerFocusId()&&!linked.has(explorerFocusId())){explorerPinned=null;explorerHover=null}
+ const compact=$("explorerVisibility")?.value==="hide",displayGraph=explorerPresentationGraph(graph,q?match?.id:null);
+ const topology=displayGraph.nodes.map(n=>n.id+"|"+n.label+"|"+n.group).join(";"),routing=displayGraph.edges.map(e=>e.id+"|"+e.kind).sort().join(";");
  const topologyChanged=topology!==explorerTopology||!canvas.querySelector(".signalOverview"),routingChanged=routing!==explorerRouteState;
  explorerGraph=graph;
  if(topologyChanged){
   const scroller=canvas.querySelector(".explorerDiagramScroll"),x=scroller?.scrollLeft||0,y=scroller?.scrollTop||0;
-  canvas.innerHTML='<div class="explorerDiagramScroll">'+explorerDraw(graph)+'</div>';
+  canvas.innerHTML='<div class="explorerDiagramScroll">'+explorerDraw(displayGraph,compact)+'</div>';
   canvas.firstElementChild.scrollLeft=x;canvas.firstElementChild.scrollTop=y;
   canvas.firstElementChild.addEventListener('wheel',explorerWheel,{passive:false});
   explorerTopology=topology;explorerRouteState=routing;
@@ -1108,7 +1172,7 @@ function renderPaths(){
   }
  }else if(routingChanged){
   const svg=canvas.querySelector(".signalOverview"),oldEdges=new Map([...svg.querySelectorAll("[data-signal-edge]")].map(el=>[el.dataset.signalEdge,el])),oldHalos=new Map([...svg.querySelectorAll("[data-signal-halo]")].map(el=>[el.dataset.signalHalo,el])),oldDirections=new Map([...svg.querySelectorAll("[data-signal-direction]")].map(el=>[el.dataset.signalDirection,el]));
-  const holder=document.createElement("div");holder.innerHTML=explorerDraw(graph);
+  const holder=document.createElement("div");holder.innerHTML=explorerDraw(displayGraph,compact);
   const nextHalos=new Map([...holder.querySelectorAll("[data-signal-halo]")].map(el=>[el.dataset.signalHalo,el])),nextDirections=new Map([...holder.querySelectorAll("[data-signal-direction]")].map(el=>[el.dataset.signalDirection,el]));
   const insertBefore=svg.querySelector(".overviewGroup, .overviewNode");
   for(const el of holder.querySelectorAll("[data-signal-edge]")){
@@ -1125,8 +1189,6 @@ function renderPaths(){
   for(const removed of [oldEdges,oldHalos,oldDirections])removed.forEach(el=>{el.classList.add("is-exiting");setTimeout(()=>el.remove(),180)});
   explorerRouteState=routing;
  }
- const q=($("signalSearch")?.value||"").trim().toLowerCase();
- if(q){explorerPinned=null;const match=graph.nodes.find(n=>n.label.toLowerCase().includes(q));if(match)explorerHover=match.id;else explorerHover=null}
  explorerHighlight();
 }
 function transitionPercent(position){const n=Number(position);if(!Number.isFinite(n))return null;return Math.max(0,Math.min(100,Math.round(n>100?n/100:n)))}
@@ -1292,11 +1354,11 @@ window.addEventListener("error",e=>{const s=$("setupStatus"),b=$("connectAtemBtn
 function tauriInvoke(){return window.__TAURI_INTERNALS__?.invoke||null}
 function formatUpdateBytes(bytes){const n=Number(bytes)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB"}
 const showDeskUpdater={phase:"idle",available:null,operation:null,currentVersion:null};
-const SHOWDESK_WHATS_NEW_KEY="showdesk-whats-new-seen-1.2.0";
+const SHOWDESK_WHATS_NEW_KEY="showdesk-whats-new-seen-1.3.0";
 function dismissWhatsNew(){const modal=$("whatsNewModal");if(modal)modal.hidden=true;try{localStorage.setItem(SHOWDESK_WHATS_NEW_KEY,"1")}catch{}}
 function maybeShowWhatsNew(){
  const config=window.SHOWDESK_CONFIG||{};
- if(undockedWorkspace||config.channel!=="stable"||config.version!=="1.2.0")return;
+ if(undockedWorkspace||config.channel!=="stable"||config.version!=="1.3.0")return;
  try{if(localStorage.getItem(SHOWDESK_WHATS_NEW_KEY)==="1")return}catch{}
  const updateModal=$("updateProgressModal");
  if(showDeskUpdater.operation||updateModal&&!updateModal.hidden){setTimeout(maybeShowWhatsNew,1000);return}
@@ -1379,11 +1441,15 @@ function runShowDeskAction(action,element){
   case "clear-reference":clearReference();break;
   case "import-reference-click":$("referenceFile")?.click();break;
   case "export-log":exportLogReport();break;
+  case "export-patch-list":openPatchList();break;
+  case "close-patch-list":closePatchList();break;
+  case "print-patch-list":printPatchList();break;
   case "toggle-debug":toggleDebug();break;
   case "close-settings":closeShowDeskSettings();break;
   case "capture-shortcut":beginShortcutCapture(element.dataset.shortcutId);break;
   case "reset-shortcuts":showDeskShortcutCapture=null;showDeskShortcuts=showDeskDefaultShortcuts();saveShowDeskShortcuts();renderShowDeskShortcuts();if($("settingsShortcutStatus"))$("settingsShortcutStatus").textContent="Shortcuts reset to defaults.";break;
   case "workspace-menu":toggleSettingsWorkspaceMenu();break;
+  case "explorer-visibility-menu":toggleExplorerVisibilityMenu();break;
   case "hyperdeck-primary-timer-menu":toggleHyperdeckTimerMenu("primary");break;
   case "hyperdeck-secondary-timer-menu":toggleHyperdeckTimerMenu("secondary");break;
   case "save-reference-preferences":saveReferencePreferences();break;
@@ -1396,11 +1462,12 @@ function runShowDeskAction(action,element){
  }
 }
 document.addEventListener("click",event=>{
- const target=event.target.closest?.("[data-action],[data-settings-tab],[data-workspace],[data-signal-node],[data-hyperdeck-timer]");
+ const target=event.target.closest?.("[data-action],[data-settings-tab],[data-workspace],[data-signal-node],[data-hyperdeck-timer],[data-explorer-visibility]");
  if(!target)return;
  if(target.hasAttribute("data-settings-tab")){showSettingsSection(target.dataset.settingsTab);return;}
  if(target.hasAttribute("data-workspace")){chooseSettingsWorkspace(target.dataset.workspace);return;}
  if(target.hasAttribute("data-hyperdeck-timer")){chooseHyperdeckTimer(target.dataset.hyperdeckTimer,target.dataset.timerValue);return;}
+ if(target.hasAttribute("data-explorer-visibility")){chooseExplorerVisibility(target.dataset.explorerVisibility);return;}
  if(target.hasAttribute("data-signal-node")){explorerInspect(target.dataset.signalNode,true);return;}
  runShowDeskAction(target.dataset.action,target);
 });
@@ -1415,7 +1482,7 @@ document.addEventListener("change",event=>{
  if(target.dataset.compare){setReferenceComparison(target.dataset.compare,target.checked);return;}
  if(target.dataset.changeAction==="hyperdeck-name"){renameHyperdeck(target.dataset.id,target.value);return;}
  switch(target.dataset.changeAction){
-  case "explorer-highlight":explorerHighlight();break;
+  case "explorer-visibility":renderPaths();requestAnimationFrame(()=>explorerZoom(0));break;
   case "import-reference":importReferenceFile(event);break;
   case "auto-connect":changeAutoConnectPreference(target.checked);break;
   case "auto-updates":changeAutomaticUpdateChecks(target.checked);break;
