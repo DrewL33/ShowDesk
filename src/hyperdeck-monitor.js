@@ -7,6 +7,58 @@ const MAX_DECKS = 8;
 const MAX_BUFFER = 64 * 1024;
 const MAX_LINE = 4096;
 const RECONNECT_MAX_MS = 30_000;
+const STATUS_HEADERS = new Set(['connection info', 'device info', 'transport info', 'slot info', 'display timecode']);
+
+function resolveUserCommand(value) {
+  const text = String(value || '').trim().toLowerCase().replace(/[’']/g, '').replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
+  if (!text || text.length > 120) throw new Error('Enter a short HyperDeck request.');
+  if (['status', 'check status', 'deck status', 'what is the status', 'what is happening'].includes(text)) {
+    return { label: 'Check status', commands: [], statusOnly: true };
+  }
+  if (['help', 'commands', 'what can i say'].includes(text)) {
+    return { label: 'Available requests', commands: [], help: true };
+  }
+  if (['record', 'start recording', 'begin recording', 'record now'].includes(text)) {
+    return { label: 'Start recording', commands: ['record'] };
+  }
+  if (['stop', 'stop recording', 'stop playback'].includes(text)) {
+    return { label: 'Stop transport', commands: ['stop'] };
+  }
+  if (['play', 'start playback', 'resume playback'].includes(text)) {
+    return { label: 'Start playback', commands: ['play'] };
+  }
+  if (['preview', 'switch to preview', 'show preview'].includes(text)) {
+    return { label: 'Switch to preview', commands: ['preview: enable: true'] };
+  }
+  if (['output', 'switch to output', 'show output'].includes(text)) {
+    return { label: 'Switch to output', commands: ['preview: enable: false'] };
+  }
+  if (['next clip', 'skip to next clip'].includes(text)) {
+    return { label: 'Go to next clip', commands: ['goto: clip id: +1'] };
+  }
+  if (['previous clip', 'prior clip', 'skip to previous clip'].includes(text)) {
+    return { label: 'Go to previous clip', commands: ['goto: clip id: -1'] };
+  }
+  const clip = /^(?:go to |select )?clip (\d+)$/.exec(text);
+  if (clip) {
+    const id = Number(clip[1]);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Clip numbers must be positive whole numbers.');
+    return { label: `Go to clip ${id}`, commands: [`goto: clip id: ${id}`] };
+  }
+  const playClip = /^(?:play|start playback on) clip (\d+)$/.exec(text);
+  if (playClip) {
+    const id = Number(playClip[1]);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Clip numbers must be positive whole numbers.');
+    return { label: `Play clip ${id}`, commands: [`goto: clip id: ${id}`, 'play'] };
+  }
+  const slot = /^(?:select|use|switch to) (?:media )?slot (\d+)$/.exec(text);
+  if (slot) {
+    const id = Number(slot[1]);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Slot numbers must be positive whole numbers.');
+    return { label: `Select media slot ${id}`, commands: [`goto: slot id: ${id}`] };
+  }
+  throw new Error('I don’t recognize that request. Try “start recording,” “stop,” “play,” “preview,” “next clip,” “go to clip 4,” “select slot 2,” or “help.”');
+}
 
 function cleanConfig(config) {
   if (!config || typeof config !== 'object') throw new Error('Invalid HyperDeck configuration');
@@ -75,6 +127,7 @@ class HyperDeckMonitor extends EventEmitter {
     clearTimeout(entry.connectTimer);
     clearInterval(entry.transportPoll);
     clearInterval(entry.slotPoll);
+    this.finishControllerCommand(entry, null, new Error('HyperDeck was removed before the request completed.'));
     entry.socket?.destroy();
     this.publish();
   }
@@ -108,6 +161,7 @@ class HyperDeckMonitor extends EventEmitter {
       entry.displayTimecodeNotifications = false;
       if (entry.recordingStartedAt !== null) { entry.recordingElapsedMs += Math.max(0, Date.now() - entry.recordingStartedAt); entry.recordingStartedAt = null; }
       entry.socket = null; entry.connectedAt = 0; entry.status = 'disconnected'; this.publish();
+      this.finishControllerCommand(entry, null, new Error('HyperDeck connection closed before the request completed.'));
       if (this.entries.has(entry.config.id)) {
         entry.retry = setTimeout(() => this.open(entry), entry.retryMs);
         entry.retry.unref?.(); entry.retryMs = Math.min(RECONNECT_MAX_MS, entry.retryMs * 2);
@@ -139,6 +193,10 @@ class HyperDeckMonitor extends EventEmitter {
       entry.error = '';
     }
     const f = response.fields;
+    if (entry.controllerCommand && !STATUS_HEADERS.has(response.header)) {
+      if (response.code >= 400) this.finishControllerCommand(entry, null, new Error(f.message || response.header || 'HyperDeck rejected the request.'));
+      else this.finishControllerCommand(entry, response);
+    }
     if (response.header === 'connection info' || response.header === 'device info') {
       entry.info = { ...entry.info, ...f };
       if (entry.info.model || entry.info['device name']) entry.status = 'connected';
@@ -200,9 +258,61 @@ class HyperDeckMonitor extends EventEmitter {
   }
 
   send(entry, command) {
-    // This allowlist keeps the monitor read-only: no transport or recording commands.
+    // Monitoring polls stay on a narrow allowlist; live control uses a separate
+    // plain-language resolver and a confirmed request path below.
     if (!['notify: slot: true', 'notify: device info: true', 'notify: transport: true', 'notify: display timecode: true', 'notify: display timecode: false', 'device info', 'transport info', 'slot info'].includes(command)) return;
     if (entry.socket?.writable) entry.socket.write(`${command}\r\n`);
+  }
+
+  finishControllerCommand(entry, response, error) {
+    const pending = entry.controllerCommand;
+    if (!pending) return;
+    entry.controllerCommand = null;
+    clearTimeout(pending.timer);
+    if (error) pending.reject(error);
+    else pending.resolve({ code: response.code, header: response.header, fields: { ...response.fields } });
+  }
+
+  sendControllerCommand(entry, command) {
+    if (!entry.socket?.writable || entry.status !== 'connected') return Promise.reject(new Error('This HyperDeck is not connected.'));
+    if (entry.controllerCommand) return Promise.reject(new Error('Wait for the current HyperDeck request to finish.'));
+    return new Promise((resolve, reject) => {
+      const pending = { resolve, reject, timer: null };
+      pending.timer = setTimeout(() => this.finishControllerCommand(entry, null, new Error('The HyperDeck did not reply to the request.')),
+        7000);
+      pending.timer.unref?.();
+      entry.controllerCommand = pending;
+      entry.socket.write(`${command}\r\n`, error => {
+        if (error && entry.controllerCommand === pending) this.finishControllerCommand(entry, null, new Error(error.message || String(error)));
+      });
+    });
+  }
+
+  async executeUserCommand(id, text) {
+    const entry = this.entries.get(String(id || ''));
+    if (!entry) throw new Error('Choose a HyperDeck that is configured on this Host.');
+    const request = resolveUserCommand(text);
+    if (request.help) {
+      return { label: request.label, response: 'Try: start recording; stop; play; preview; switch to output; next clip; previous clip; go to clip 4; play clip 4; select slot 2; status.' };
+    }
+    if (request.statusOnly) {
+      const deck = this.snapshot().find(item => item.id === entry.config.id);
+      const status = deck?.transport?.status || 'unknown';
+      const clip = deck?.transport?.['clip id'] || 'none';
+      const slot = deck?.transport?.['slot id'] || 'none';
+      return { label: request.label, response: `Status: ${status}; clip ${clip}; media slot ${slot}.` };
+    }
+    if (!entry.transportUpdatedAt || Date.now() - entry.transportUpdatedAt > this.staleTimeoutMs) {
+      throw new Error('Transport status is stale. Wait for this HyperDeck to report fresh status before sending a live request.');
+    }
+    const status = String(entry.transport.status || '').toLowerCase();
+    if (request.commands.includes('record') && status === 'record') throw new Error('This deck is already reporting that it is recording. No request was sent.');
+    if (request.commands.includes('play') && status === 'record') throw new Error('This deck is recording. Stop recording before starting playback. No request was sent.');
+    const replies = [];
+    for (const command of request.commands) replies.push(await this.sendControllerCommand(entry, command));
+    this.send(entry, 'transport info');
+    this.send(entry, 'slot info');
+    return { label: request.label, response: replies.map(item => item.fields.message || `${item.code} ${item.header}`).join(' · ') || 'Request sent.' };
   }
 
   syncTransportPolling(entry) {
@@ -242,4 +352,4 @@ class HyperDeckMonitor extends EventEmitter {
   }
 }
 
-module.exports = { HyperDeckMonitor, cleanConfig, parseResponseBlock, MAX_DECKS };
+module.exports = { HyperDeckMonitor, cleanConfig, parseResponseBlock, resolveUserCommand, MAX_DECKS };

@@ -850,3 +850,25 @@ button:focus-visible,summary:focus-visible{outline:2px solid #b9b9b2!important;o
 .settingsWindow .settingsTabs button.on{background:#1b1b1b!important;color:#ed9399!important;box-shadow:inset 0 1px 3px #0005!important}
 @media(max-width:720px){.floatingWorkspaceTab{padding:8px 9px!important;font-size:10px!important}.inspectInputsPanel>.head{flex-wrap:wrap;gap:8px!important}.inspectInputsPanel>.head .tinyAction{margin-left:auto!important}}
 @media(prefers-reduced-motion:reduce){button,.explorerSelectChevron{transition:none!important}}
+
+/* Beta HyperDeck controller: a compact, guided console docked to the bottom edge. */
+.hyperdeckWorkspaceActions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.hyperdeckControllerDrawer{position:fixed;z-index:120;left:18px;right:18px;bottom:max(14px,env(safe-area-inset-bottom));max-height:min(48vh,430px);display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:#1a1a1a;border:1px solid #555;box-shadow:0 18px 60px #000b;color:#eee}
+.hyperdeckControllerDrawer[hidden]{display:none!important}
+.hyperdeckControllerHead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hyperdeckControllerHead>div{display:grid;gap:4px}.hyperdeckControllerHead span,.hyperdeckConfirmEyebrow{font-size:9px;font-weight:900;letter-spacing:.12em;color:#aaa}.hyperdeckControllerHead b{font-size:14px}
+.hyperdeckControllerWarning{display:flex;align-items:center;gap:10px;padding:9px 11px;background:#35251b;border:1px solid #8a5b2a;color:#f0dfc9;font-size:11px;line-height:1.4}
+.hyperdeckControllerWarning b{color:#ffc67c;white-space:nowrap;font-size:9px;letter-spacing:.1em}
+.hyperdeckControllerLog{min-height:60px;max-height:110px;overflow:auto;padding:9px 11px;background:#101010;border:1px solid #393939;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.hyperdeckConsoleLine{overflow-wrap:anywhere;color:#e7e7e7}.hyperdeckConsoleLine+.hyperdeckConsoleLine{margin-top:4px}.hyperdeckConsoleLine time{margin-right:8px;color:#888}.hyperdeckConsoleLine.isSystem{color:#aaa}.hyperdeckConsoleLine.isError{color:#ff968c}.hyperdeckConsoleLine.isSuccess{color:#a8d5ae}
+.hyperdeckControllerForm{display:grid;grid-template-columns:minmax(170px,.7fr) minmax(240px,1.6fr) auto;align-items:end;gap:9px}
+.hyperdeckControllerForm label{display:grid;gap:5px;min-width:0;color:#aaa;font-size:9px;font-weight:800;letter-spacing:.08em}
+.hyperdeckControllerForm input,.hyperdeckControllerForm select{width:100%;min-width:0;height:38px;padding:8px 10px;background:#111;border:1px solid #555;border-radius:2px;color:#eee;font:13px ui-sans-serif,system-ui,sans-serif;letter-spacing:normal}
+.hyperdeckControllerForm input:focus,.hyperdeckControllerForm select:focus{outline:2px solid var(--sd-red);outline-offset:1px}
+.hyperdeckControllerForm button{height:38px;white-space:nowrap}
+.hyperdeckControllerExamples{color:#999;font-size:10px;line-height:1.4}
+.hyperdeckControllerConfirm{width:min(430px,calc(100vw - 30px));padding:22px;background:#1a1a1a;border:1px solid #555;box-shadow:0 18px 60px #000b;color:#eee}
+.hyperdeckControllerConfirm::backdrop{background:#000a;backdrop-filter:blur(3px)}
+.hyperdeckControllerConfirm h2{margin:9px 0 12px;font-size:20px}.hyperdeckControllerConfirm p{color:#ccc;font-size:13px;line-height:1.5}.hyperdeckConfirmWarning{padding:9px 10px;background:#35251b;border:1px solid #8a5b2a;color:#f0dfc9!important}
+.hyperdeckConfirmActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+@media(max-width:640px){.hyperdeckControllerDrawer{left:7px;right:7px;bottom:max(7px,env(safe-area-inset-bottom));max-height:66vh;padding:11px}.hyperdeckControllerForm{grid-template-columns:1fr 1fr}.hyperdeckControllerForm .hyperdeckControllerRequest{grid-column:1/-1}.hyperdeckControllerForm button{grid-column:1/-1}.hyperdeckControllerWarning{align-items:flex-start}.hyperdeckWorkspaceActions{width:100%;justify-content:flex-start}}

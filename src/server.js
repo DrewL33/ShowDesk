@@ -54,6 +54,37 @@ function broadcastHyperdeckAvailability() {
 hyperDeckMonitor.on('state', data => broadcastHyperdeckState(data));
 let viewerUpstream = null;
 let viewerUpstreamGeneration = 0;
+let hostHyperdeckViewerControlEnabled = false;
+let remoteHyperdeckControlEnabled = false;
+let viewerCommandSequence = 0;
+const pendingViewerCommands = new Map();
+function broadcastHyperdeckControlAvailability() {
+  const enabled = viewerUpstream ? remoteHyperdeckControlEnabled : hostHyperdeckMonitoringEnabled && hostHyperdeckViewerControlEnabled;
+  const message = { type: 'hyperdeckControlAvailability', enabled };
+  broadcast(message);
+  broadcastViewers(message);
+}
+function failPendingViewerCommands(reason) {
+  for (const [id, pending] of pendingViewerCommands) {
+    clearTimeout(pending.timer);
+    if (pending.client.readyState === 1) pending.client.send(JSON.stringify({ replyTo: pending.requestId, ok: false, error: reason }));
+    pendingViewerCommands.delete(id);
+  }
+}
+function forwardViewerHyperdeckCommand(client, message, reply) {
+  if (!remoteHyperdeckControlEnabled || viewerUpstream?.readyState !== WebSocket.OPEN) {
+    return reply(false, null, 'The ShowDesk Host has not enabled Viewer HyperDeck control.');
+  }
+  const upstreamId = `viewer-hyperdeck-${Date.now()}-${++viewerCommandSequence}`;
+  const timer = setTimeout(() => {
+    const pending = pendingViewerCommands.get(upstreamId);
+    if (!pending) return;
+    pendingViewerCommands.delete(upstreamId);
+    reply(false, null, 'The ShowDesk Host did not respond to the HyperDeck request.');
+  }, 12000);
+  pendingViewerCommands.set(upstreamId, { client, requestId: message.id, reply, timer });
+  viewerUpstream.send(JSON.stringify({ id: upstreamId, type: 'hyperdeckCommand', deckId: message.deckId, request: message.request }));
+}
 const stateBroadcast = createLatestStateCoalescer(({ instance, state }) => {
   if (atem !== instance || !hasConnected) return;
   const normalized = normalizeState(state);
@@ -146,6 +177,9 @@ async function disconnectViewerHost() {
   ++viewerUpstreamGeneration;
   const ws = viewerUpstream;
   viewerUpstream = null;
+  remoteHyperdeckControlEnabled = false;
+  broadcastHyperdeckControlAvailability();
+  failPendingViewerCommands('Viewer disconnected before the HyperDeck request completed.');
   if (ws) { try { ws.close(); } catch {} }
   return { disconnected: true };
 }
@@ -240,6 +274,9 @@ async function connectViewerHost(host) {
   const generation = ++viewerUpstreamGeneration;
   const previous = viewerUpstream; viewerUpstream = null;
   if (previous) { try { previous.close(); } catch {} }
+  failPendingViewerCommands('Viewer connection changed before the HyperDeck request completed.');
+  remoteHyperdeckControlEnabled = false;
+  broadcastHyperdeckControlAvailability();
   const target = String(host || '').trim().replace(/^wss?:\/\//, '').replace(/\/$/, '');
   if (!target) throw new Error('ShowDesk Host address is required.');
   await checkViewerHostHealth(target);
@@ -248,17 +285,25 @@ async function connectViewerHost(host) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url); viewerUpstream = ws; let settled = false;
     const isCurrent = () => generation === viewerUpstreamGeneration && viewerUpstream === ws;
-    const timer = setTimeout(() => { if (!settled && isCurrent()) { settled = true; viewerUpstream = null; try { ws.close(); } catch {} reject(new Error('ShowDesk Host did not respond in time.')); } }, 10000);
+    const timer = setTimeout(() => { if (!settled && isCurrent()) { settled = true; viewerUpstream = null; remoteHyperdeckControlEnabled = false; broadcastHyperdeckControlAvailability(); failPendingViewerCommands('ShowDesk Host did not respond before the HyperDeck request completed.'); try { ws.close(); } catch {} reject(new Error('ShowDesk Host did not respond in time.')); } }, 10000);
     ws.on('message', raw => {
       if (!isCurrent()) return;
       let msg; try { msg = JSON.parse(raw.toString()); } catch { return; }
+      if (msg.replyTo && pendingViewerCommands.has(msg.replyTo)) {
+        const pending = pendingViewerCommands.get(msg.replyTo);
+        clearTimeout(pending.timer);
+        pendingViewerCommands.delete(msg.replyTo);
+        if (pending.client.readyState === 1) pending.client.send(JSON.stringify({ replyTo: pending.requestId, ok: msg.ok === true, data: msg.data, error: msg.error }));
+        return;
+      }
       if (msg.type === 'snapshot') { broadcast({ type: 'connection', status: 'viewer-connected', data: msg.data }); if (!settled) { settled = true; clearTimeout(timer); resolve({ status: 'connected', data: msg.data }); } return; }
       if (msg.type === 'state') { broadcast(msg); return; }
       if (msg.type === 'hyperdecks' || msg.type === 'hyperdeckAvailability') { broadcast(msg); return; }
+      if (msg.type === 'hyperdeckControlAvailability') { remoteHyperdeckControlEnabled = msg.enabled === true; broadcastHyperdeckControlAvailability(); return; }
       if (msg.type === 'connection') { broadcast(msg); if (!settled && msg.status === 'waiting') { settled = true; clearTimeout(timer); resolve({ status: 'waiting', reason: msg.reason || 'Host is waiting for an ATEM.' }); } }
     });
-    ws.on('error', error => { if (!settled && isCurrent()) { settled = true; clearTimeout(timer); viewerUpstream = null; reject(new Error(`Unable to reach ShowDesk Host at ${target}: ${error.message || error}`)); } });
-    ws.on('close', () => { if (!isCurrent()) return; viewerUpstream = null; if (!settled) { settled = true; clearTimeout(timer); reject(new Error(`Unable to reach ShowDesk Host at ${target}.`)); } else broadcast({ type: 'connection', status: 'disconnected', reason: 'ShowDesk Host connection lost' }); });
+    ws.on('error', error => { if (!settled && isCurrent()) { settled = true; clearTimeout(timer); viewerUpstream = null; remoteHyperdeckControlEnabled = false; broadcastHyperdeckControlAvailability(); failPendingViewerCommands('ShowDesk Host connection failed before the HyperDeck request completed.'); reject(new Error(`Unable to reach ShowDesk Host at ${target}: ${error.message || error}`)); } });
+    ws.on('close', () => { if (!isCurrent()) return; viewerUpstream = null; remoteHyperdeckControlEnabled = false; broadcastHyperdeckControlAvailability(); failPendingViewerCommands('ShowDesk Host connection lost before the HyperDeck request completed.'); if (!settled) { settled = true; clearTimeout(timer); reject(new Error(`Unable to reach ShowDesk Host at ${target}.`)); } else broadcast({ type: 'connection', status: 'disconnected', reason: 'ShowDesk Host connection lost' }); });
   });
 }
 
@@ -285,16 +330,17 @@ wss.on('connection', (ws) => {
   }
   ws.send(JSON.stringify({ type: 'hyperdecks', data: hyperDeckMonitor.snapshot() }));
   ws.send(JSON.stringify({ type: 'hyperdeckAvailability', enabled: hostHyperdeckMonitoringEnabled }));
+  ws.send(JSON.stringify({ type: 'hyperdeckControlAvailability', enabled: hostHyperdeckMonitoringEnabled && hostHyperdeckViewerControlEnabled }));
   for (const message of viewerRelayCache.values()) ws.send(JSON.stringify(message));
   ws.on('close', () => clients.delete(ws));
   ws.on('message', async raw => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
-    const reply = (ok, data, error) => ws.send(JSON.stringify({ replyTo: msg.id, ok, data, error }));
+    const reply = (ok, data, error) => { if (ws.readyState === 1) ws.send(JSON.stringify({ replyTo: msg.id, ok, data, error })); };
     try {
       if (msg.type === 'viewerRelay') {
         const data = msg.data;
-        if (!data || !['state', 'connection', 'health', 'hyperdecks', 'hyperdeckAvailability', 'viewerCount', 'referenceAttention'].includes(data.type)) return;
+        if (!data || !['state', 'connection', 'health', 'hyperdecks', 'hyperdeckAvailability', 'hyperdeckControlAvailability', 'viewerCount', 'referenceAttention'].includes(data.type)) return;
         const shared = { ...data, sharedViewer: true };
         viewerRelayCache.set(data.type, shared);
         relayToOtherClients(ws, shared);
@@ -308,10 +354,17 @@ wss.on('connection', (ws) => {
       if (msg.type === 'connect') { viewerRelayCache.clear(); return reply(true, await connectAtem(msg.ip)); }
       if (msg.type === 'configureHyperdecks') {
         hostHyperdeckMonitoringEnabled = msg.enabled === true;
+        hostHyperdeckViewerControlEnabled = msg.viewerControlEnabled === true;
         broadcastHyperdeckAvailability();
+        broadcastHyperdeckControlAvailability();
         const devices = hyperDeckMonitor.configure(hostHyperdeckMonitoringEnabled ? (msg.devices || []) : []);
         broadcastHyperdeckState();
         return reply(true, { devices });
+      }
+      if (msg.type === 'hyperdeckCommand') {
+        if (hostHyperdeckMonitoringEnabled) return reply(true, await hyperDeckMonitor.executeUserCommand(msg.deckId, msg.request));
+        if (viewerUpstream) return forwardViewerHyperdeckCommand(ws, msg, reply);
+        throw new Error('Connect to a ShowDesk Host and enable Viewer HyperDeck control in the Host’s Settings.');
       }
       if (msg.type === 'connectViewerHost') return reply(true, await connectViewerHost(msg.host));
       if (msg.type === 'disconnectViewerHost') return reply(true, await disconnectViewerHost());
@@ -349,12 +402,26 @@ viewerWss.on('connection', ws => {
   viewerClients.add(ws);
   broadcastViewerCount();
   ws.send(JSON.stringify({ type: 'hyperdeckAvailability', enabled: hostHyperdeckMonitoringEnabled }));
+  ws.send(JSON.stringify({ type: 'hyperdeckControlAvailability', enabled: hostHyperdeckMonitoringEnabled && hostHyperdeckViewerControlEnabled }));
   ws.send(JSON.stringify({ type: 'hyperdecks', data: viewerHyperdeckSnapshot() }));
   const snapshot = viewerSnapshot();
   if (snapshot) ws.send(JSON.stringify(snapshot));
   else ws.send(JSON.stringify({ type: 'connection', status: 'waiting', reason: 'Host is not connected to an ATEM' }));
   ws.send(JSON.stringify({ type: 'referenceAttention', data: hostReferenceAttention }));
-  // Deliberately no message handler: Viewer mode cannot issue ATEM commands.
+  ws.on('message', async raw => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    if (msg.type !== 'hyperdeckCommand') return;
+    const reply = (ok, data, error) => {
+      if (ws.readyState === 1) ws.send(JSON.stringify({ replyTo: msg.id, ok, data, error }));
+    };
+    try {
+      if (!hostHyperdeckMonitoringEnabled || !hostHyperdeckViewerControlEnabled) throw new Error('The ShowDesk Host has not enabled Viewer HyperDeck control.');
+      reply(true, await hyperDeckMonitor.executeUserCommand(msg.deckId, msg.request));
+    } catch (error) {
+      reply(false, null, error.message || String(error));
+    }
+  });
   ws.on('close', () => { viewerClients.delete(ws); broadcastViewerCount(); });
 });
 viewerServer.listen(VIEWER_PORT, VIEWER_HOST, () => {

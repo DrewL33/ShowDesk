@@ -9,6 +9,7 @@
   const viewerCountSubscribers = new Set();
   const hyperdeckSubscribers = new Set();
   const hyperdeckAvailabilitySubscribers = new Set();
+  const hyperdeckControlAvailabilitySubscribers = new Set();
   let serviceReconnectEnabled = false;
   let serviceReconnectTimer = null;
   let serviceReconnectInFlight = false;
@@ -85,6 +86,7 @@
         if (msg.type === 'viewerCount') viewerCountSubscribers.forEach(fn => fn(msg.count));
         if (msg.type === 'hyperdecks') hyperdeckSubscribers.forEach(fn => fn(msg.data || []));
         if (msg.type === 'hyperdeckAvailability') hyperdeckAvailabilitySubscribers.forEach(fn => fn(msg.enabled === true));
+        if (msg.type === 'hyperdeckControlAvailability') hyperdeckControlAvailabilitySubscribers.forEach(fn => fn(msg.enabled === true));
       });
       ws.addEventListener('close', () => {
         liveness.stop();
@@ -166,6 +168,7 @@
         else if (msg.type === 'health') { publishViewerRelay(msg);healthSubscribers.forEach(fn => fn(msg)); }
         else if (msg.type === 'hyperdecks') { publishViewerRelay(msg);hyperdeckSubscribers.forEach(fn => fn(msg.data || [])); }
         else if (msg.type === 'hyperdeckAvailability') { publishViewerRelay(msg);hyperdeckAvailabilitySubscribers.forEach(fn => fn(msg.enabled === true)); }
+        else if (msg.type === 'hyperdeckControlAvailability') { publishViewerRelay(msg);hyperdeckControlAvailabilitySubscribers.forEach(fn => fn(msg.enabled === true)); }
       });
       viewer.addEventListener('close', () => {
         liveness.stop();
@@ -178,9 +181,11 @@
   window.ATEM_TRANSPORT = {
     attach() { return ensureSocket(); },
     connect(ip) { return request('connect', { ip }); },
-    configureHyperdecks(devices, enabled = Array.isArray(devices) && devices.length > 0) { return request('configureHyperdecks', { devices, enabled }); },
+    configureHyperdecks(devices, enabled = Array.isArray(devices) && devices.length > 0, viewerControlEnabled = false) { return request('configureHyperdecks', { devices, enabled, viewerControlEnabled }); },
+    controlHyperdeck(deckId, requestText) { return request('hyperdeckCommand', { deckId, request: requestText }); },
     subscribeHyperdecks(callback) { hyperdeckSubscribers.add(callback); return () => hyperdeckSubscribers.delete(callback); },
     subscribeHyperdeckAvailability(callback) { hyperdeckAvailabilitySubscribers.add(callback); return () => hyperdeckAvailabilitySubscribers.delete(callback); },
+    subscribeHyperdeckControlAvailability(callback) { hyperdeckControlAvailabilitySubscribers.add(callback); return () => hyperdeckControlAvailabilitySubscribers.delete(callback); },
     publishReferenceAttention(data) { return request('referenceAttention', { data }); },
     connectViewer(host, relayToWorkspaceWindows = true) { viewerRelayEnabled = relayToWorkspaceWindows; return connectViewer(host); },
     publishViewerRelay(message) { publishViewerRelay(message); },

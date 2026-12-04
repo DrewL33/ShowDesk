@@ -183,7 +183,7 @@ jobs:
           const version=process.env.BETA_VERSION;
           const feed={
             version,
-            notes:`ShowDesk BETA ${version} release.`,
+            notes:`ShowDesk BETA ${version} release.\n\n- Optional plain-language HyperDeck control with confirmation before live changes.\n- Host Settings can allow connected Viewers to use the controller; Viewer access is off by default.\n- Minor Bug fixes.`,
             pub_date:new Date().toISOString(),
             platforms:{
               'darwin-aarch64':{
@@ -211,8 +211,9 @@ jobs:
           set -euo pipefail
           TAG=showdesk-beta-latest
           if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ShowDesk BETA Updates" --notes "Signed ShowDesk BETA installers and updater feed. BETA installs alongside stable ShowDesk." --prerelease
+            gh release create "$TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "ShowDesk BETA Updates" --notes "Optional plain-language HyperDeck control with confirmation before live changes. Host Settings can allow connected Viewers to use the controller; Viewer access is off by default. Minor Bug fixes. Signed Beta installers and updater feed; Beta installs alongside stable ShowDesk." --prerelease
           fi
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes "Optional plain-language HyperDeck control with confirmation before live changes. Host Settings can allow connected Viewers to use the controller; Viewer access is off by default. Minor Bug fixes. Signed Beta installers and updater feed; Beta installs alongside stable ShowDesk."
           gh release upload "$TAG" beta-release/* --repo "${{ github.repository }}" --clobber
       - name: Verify Beta updater feed
         shell: bash
