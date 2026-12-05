@@ -10,7 +10,9 @@ const RECONNECT_MAX_MS = 30_000;
 const STATUS_HEADERS = new Set(['connection info', 'device info', 'transport info', 'slot info', 'display timecode']);
 
 function resolveUserCommand(value) {
-  const text = String(value || '').trim().toLowerCase().replace(/[’']/g, '').replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
+  const rawText = String(value || '').trim().toLowerCase();
+  const text = rawText.replace(/[’']/g, '').replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
+  if (rawText === '?') return { label: 'Check status', commands: [], statusOnly: true };
   if (!text || text.length > 120) throw new Error('Enter a short HyperDeck request.');
   if (['status', 'check status', 'deck status', 'what is the status', 'what is happening'].includes(text)) {
     return { label: 'Check status', commands: [], statusOnly: true };
@@ -18,25 +20,25 @@ function resolveUserCommand(value) {
   if (['help', 'commands', 'what can i say'].includes(text)) {
     return { label: 'Available requests', commands: [], help: true };
   }
-  if (['record', 'start recording', 'begin recording', 'record now'].includes(text)) {
+  if (['r', 'rec', 'record', 'start recording', 'begin recording', 'record now'].includes(text)) {
     return { label: 'Start recording', commands: ['record'] };
   }
-  if (['stop', 'stop recording', 'stop playback'].includes(text)) {
+  if (['s', 'stop', 'stop recording', 'stop playback'].includes(text)) {
     return { label: 'Stop transport', commands: ['stop'] };
   }
-  if (['play', 'start playback', 'resume playback'].includes(text)) {
+  if (['p', 'play', 'start playback', 'resume playback'].includes(text)) {
     return { label: 'Start playback', commands: ['play'] };
   }
-  if (['preview', 'switch to preview', 'show preview'].includes(text)) {
+  if (['v', 'pvw', 'preview', 'switch to preview', 'show preview'].includes(text)) {
     return { label: 'Switch to preview', commands: ['preview: enable: true'] };
   }
-  if (['output', 'switch to output', 'show output'].includes(text)) {
+  if (['o', 'out', 'output', 'switch to output', 'show output'].includes(text)) {
     return { label: 'Switch to output', commands: ['preview: enable: false'] };
   }
-  if (['next clip', 'skip to next clip'].includes(text)) {
+  if (['n', 'next', 'next clip', 'skip to next clip'].includes(text)) {
     return { label: 'Go to next clip', commands: ['goto: clip id: +1'] };
   }
-  if (['previous clip', 'prior clip', 'skip to previous clip'].includes(text)) {
+  if (['prev', 'previous', 'previous clip', 'prior clip', 'skip to previous clip'].includes(text)) {
     return { label: 'Go to previous clip', commands: ['goto: clip id: -1'] };
   }
   const clip = /^(?:go to |select )?clip (\d+)$/.exec(text);
@@ -293,7 +295,7 @@ class HyperDeckMonitor extends EventEmitter {
     if (!entry) throw new Error('Choose a HyperDeck that is configured on this Host.');
     const request = resolveUserCommand(text);
     if (request.help) {
-      return { label: request.label, response: 'Try: start recording; stop; play; preview; switch to output; next clip; previous clip; go to clip 4; play clip 4; select slot 2; status.' };
+      return { label: request.label, response: 'Short commands: r record · s stop · p play · v preview · o output · n next · prev previous · ? status. Longer requests: go to clip 4; play clip 4; select slot 2.' };
     }
     if (request.statusOnly) {
       const deck = this.snapshot().find(item => item.id === entry.config.id);

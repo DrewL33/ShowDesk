@@ -105,15 +105,16 @@
   </div>
   <div id="hyperdeckCards" class="hyperdeckCards"><div class="panel">Add a HyperDeck above to begin monitoring.</div></div>
   <aside id="hyperdeckControllerDrawer" class="hyperdeckControllerDrawer" aria-label="HyperDeck live controller" hidden>
-   <div class="hyperdeckControllerHead"><div><span>HYPERDECK CONTROLLER</span><b>Plain-language deck control</b></div><button class="tinyAction" type="button" data-action="close-hyperdeck-controller" aria-label="Close HyperDeck controller">CLOSE</button></div>
+   <div class="hyperdeckTerminalTitlebar"><div class="hyperdeckTerminalLights" aria-hidden="true"><i></i><i></i><i></i></div><div class="hyperdeckTerminalTitle"><strong>showdesk@hyperdeck</strong><span>LIVE CONTROL SESSION</span></div><button class="tinyAction" type="button" data-action="close-hyperdeck-controller" aria-label="Close HyperDeck controller">CLOSE</button></div>
    <div class="hyperdeckControllerWarning" role="note"><b>LIVE CHANGES</b><span>Requests sent here change the selected HyperDeck immediately. Confirm the deck and action before sending.</span></div>
-   <div id="hyperdeckControllerLog" class="hyperdeckControllerLog" role="log" aria-live="polite"><div class="hyperdeckConsoleLine isSystem">Choose a connected deck and enter a request. Type “help” to see examples.</div></div>
+   <div id="hyperdeckControllerLog" class="hyperdeckControllerLog" role="log" aria-live="polite"><div class="hyperdeckConsoleLine isSystem">SHOWDESK HYPERDECK CONSOLE · Type “help” for available requests.</div></div>
    <form id="hyperdeckControllerForm" class="hyperdeckControllerForm">
     <label>HYPERDECK<select id="hyperdeckControllerDeck" required aria-label="HyperDeck to control"></select></label>
-    <label class="hyperdeckControllerRequest">WHAT SHOULD IT DO?<input id="hyperdeckControllerInput" maxlength="120" autocomplete="off" placeholder="For example: start recording" required></label>
+    <label class="hyperdeckControllerRequest">COMMAND<div class="hyperdeckTerminalPrompt"><span aria-hidden="true">$</span><input id="hyperdeckControllerInput" maxlength="120" autocomplete="off" placeholder="r, s, p, v, o, n, prev, ? …" required></div></label>
     <button id="hyperdeckControllerSend" class="tinyAction primaryAction" type="submit">REVIEW REQUEST</button>
+    <div class="hyperdeckQuickCommands" aria-label="Common HyperDeck commands"><button type="button" data-hyperdeck-command="record">REC</button><button type="button" data-hyperdeck-command="stop">STOP</button><button type="button" data-hyperdeck-command="play">PLAY</button><button type="button" data-hyperdeck-command="preview">PREVIEW</button><button type="button" data-hyperdeck-command="output">OUTPUT</button><button type="button" data-hyperdeck-command="next">NEXT</button><button type="button" data-hyperdeck-command="prev">PREV</button><button type="button" data-hyperdeck-command="status">STATUS</button></div>
    </form>
-   <div class="hyperdeckControllerExamples">Try: start recording · stop · play · preview · next clip · go to clip 4 · select slot 2 · status</div>
+   <div class="hyperdeckControllerExamples">Short commands: r record · s stop · p play · v preview · o output · n next · prev previous · ? status. More: go to clip 4 · select slot 2 · help</div>
   </aside>
   <dialog id="hyperdeckControllerConfirm" class="hyperdeckControllerConfirm">
    <div class="hyperdeckConfirmEyebrow">CONFIRM LIVE CHANGE</div><h2 id="hyperdeckConfirmTitle">Send this request?</h2>
