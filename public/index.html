@@ -107,13 +107,17 @@
   <aside id="hyperdeckControllerDrawer" class="hyperdeckControllerDrawer" aria-label="HyperDeck live controller" hidden>
    <div class="hyperdeckTerminalTitlebar"><span aria-hidden="true"></span><div class="hyperdeckTerminalTitle"><strong>showdesk — showdesk@hyperdeck — ~ — zsh — 104×55</strong></div><button class="hyperdeckTerminalClose" type="button" data-action="close-hyperdeck-controller" aria-label="Close terminal">×</button></div>
    <div class="hyperdeckTerminalScreen">
-    <div class="hyperdeckTerminalSession"><span>Connected deck:</span><select id="hyperdeckControllerDeck" required aria-label="HyperDeck to control"></select><b class="hyperdeckTerminalConnected">● CONNECTED</b></div>
-    <div id="hyperdeckControllerLog" class="hyperdeckControllerLog" role="log" aria-live="polite"><div id="hyperdeckTerminalLogin" class="hyperdeckConsoleLine isSystem">Last login: ShowDesk live control session</div><div class="hyperdeckConsoleLine isWarning">Live control changes the selected HyperDeck; each change asks for confirmation.</div><div class="hyperdeckConsoleLine isSystem">Commands: r record · s stop · p play · v preview · o output · n next · prev previous · ? status</div></div>
-    <form id="hyperdeckControllerForm" class="hyperdeckControllerForm">
-     <span class="hyperdeckShellPrompt" aria-hidden="true">graceaudiodesk@showdesk <em>~</em> %</span>
-     <label class="hyperdeckControllerRequest"><span class="visuallyHidden">Command</span><input id="hyperdeckControllerInput" maxlength="120" autocomplete="off" placeholder="help, r, s, p, v, o, n, prev, ?" required></label>
-     <button id="hyperdeckControllerSend" class="hyperdeckTerminalReturn" type="submit" aria-label="Review command">↵</button>
-    </form>
+    <div id="hyperdeckControllerLog" class="hyperdeckControllerLog" role="log" aria-live="polite">
+     <div class="hyperdeckTerminalSession"><span>Connected deck:</span><select id="hyperdeckControllerDeck" required aria-label="HyperDeck to control"></select></div>
+     <div id="hyperdeckTerminalLogin" class="hyperdeckConsoleLine isSystem">Last login: ShowDesk live control session</div>
+     <div class="hyperdeckConsoleLine isWarning">Live control changes the selected HyperDeck; each change asks for confirmation.</div>
+     <div class="hyperdeckConsoleLine isSystem">Commands: r record · s stop · p play · v preview · o output · n next · prev previous · ? status</div>
+     <form id="hyperdeckControllerForm" class="hyperdeckControllerForm">
+      <span class="hyperdeckShellPrompt" aria-hidden="true">graceaudiodesk@showdesk <em>~</em> %</span>
+      <label class="hyperdeckControllerRequest"><span class="visuallyHidden">Command</span><input id="hyperdeckControllerInput" maxlength="120" autocomplete="off" placeholder="Type a command…" required></label>
+      <button id="hyperdeckControllerSend" class="hyperdeckTerminalReturn" type="submit" aria-label="Review command">↵</button>
+     </form>
+    </div>
    </div>
   </aside>
   <dialog id="hyperdeckControllerConfirm" class="hyperdeckControllerConfirm">
