@@ -3,6 +3,7 @@
   let viewerSocket = null;
   let seq = 0;
   const pending = new Map();
+  const pendingViewerCommands = new Map();
   const subscribers = new Set();
   const connectionSubscribers = new Set();
   const healthSubscribers = new Set();
@@ -156,6 +157,13 @@
       viewer.addEventListener('message', event => {
         liveness.received();
         let msg; try { msg = JSON.parse(event.data); } catch { return; }
+        if (msg.replyTo && pendingViewerCommands.has(msg.replyTo)) {
+          const { resolve, reject, timer } = pendingViewerCommands.get(msg.replyTo);
+          clearTimeout(timer);
+          pendingViewerCommands.delete(msg.replyTo);
+          msg.ok ? resolve(msg.data) : reject(new Error(msg.error || 'ShowDesk Host rejected the HyperDeck request'));
+          return;
+        }
         if (msg.type === 'snapshot') {
           const wasWaiting=waitingForAtem;
           waitingForAtem=false;
@@ -173,6 +181,12 @@
       viewer.addEventListener('close', () => {
         liveness.stop();
         if (viewerSocket === viewer) viewerSocket = null;
+        for (const [id, item] of pendingViewerCommands) {
+          if (item.socket !== viewer) continue;
+          clearTimeout(item.timer);
+          item.reject(new Error('ShowDesk Host connection was lost before the HyperDeck request completed.'));
+          pendingViewerCommands.delete(id);
+        }
         if (settled && viewerReconnectEnabled) { publishViewerRelay({type:'connection',status:'disconnected',reason:'ShowDesk Host connection lost',ip:target});scheduleViewerReconnect(); }
       });
     });
@@ -182,7 +196,23 @@
     attach() { return ensureSocket(); },
     connect(ip) { return request('connect', { ip }); },
     configureHyperdecks(devices, enabled = Array.isArray(devices) && devices.length > 0, viewerControlEnabled = false) { return request('configureHyperdecks', { devices, enabled, viewerControlEnabled }); },
-    controlHyperdeck(deckId, requestText) { return request('hyperdeckCommand', { deckId, request: requestText }); },
+    controlHyperdeck(deckId, requestText) {
+      if (viewerReconnectEnabled) {
+        const ws = viewerSocket;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error('ShowDesk Host is reconnecting. Wait for the Viewer to reconnect before sending a HyperDeck request.'));
+        const id = `viewer-command-${Date.now()}-${++seq}`;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            if (!pendingViewerCommands.has(id)) return;
+            pendingViewerCommands.delete(id);
+            reject(new Error('ShowDesk Host did not respond to the HyperDeck request.'));
+          }, 20000);
+          pendingViewerCommands.set(id, { resolve, reject, timer, socket: ws });
+          ws.send(JSON.stringify({ id, type: 'hyperdeckCommand', deckId, request: requestText }));
+        });
+      }
+      return request('hyperdeckCommand', { deckId, request: requestText });
+    },
     subscribeHyperdecks(callback) { hyperdeckSubscribers.add(callback); return () => hyperdeckSubscribers.delete(callback); },
     subscribeHyperdeckAvailability(callback) { hyperdeckAvailabilitySubscribers.add(callback); return () => hyperdeckAvailabilitySubscribers.delete(callback); },
     subscribeHyperdeckControlAvailability(callback) { hyperdeckControlAvailabilitySubscribers.add(callback); return () => hyperdeckControlAvailabilitySubscribers.delete(callback); },

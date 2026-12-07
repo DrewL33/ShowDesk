@@ -94,7 +94,7 @@
   <div class="panel"><div class="head"><h2>KEYER INSPECTOR</h2><span class="sub">state + assignment</span></div>
    <div class="inspect" id="keyerInspector"></div></div><div class="panel"><div class="head"><h2>DIAGNOSTICS</h2><span class="sub">switcher + route health</span></div><div class="diag" id="diagnostics"></div></div><div class="panel" style="margin-top:10px"><div class="head"><h2>ATEM DEBUG</h2><span class="sub">read-only state exposed to ShowDesk</span><button class="tinyAction" data-action="toggle-debug">SHOW / HIDE</button></div><pre id="atemDebug" hidden style="max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:#080c0f;border:1px solid var(--line);border-radius:7px;padding:12px;font-size:9px;line-height:1.5"></pre></div></section>
 <section class="hyperdeckPage" aria-label="HyperDeck monitor">
-  <div class="signalWorkspaceHead"><div><h2>HYPERDECK MONITORING</h2><p>Live deck, transport, timecode, and media-slot status.</p></div><div class="hyperdeckWorkspaceActions"><button id="hyperdeckControllerToggle" class="tinyAction primaryAction" type="button" data-action="toggle-hyperdeck-controller" aria-expanded="false" aria-controls="hyperdeckControllerDrawer" hidden>OPEN CONTROLLER</button><button id="hyperdeckUndockButton" class="workspaceUndockButton" type="button" data-action="undock-workspace" data-undock-workspace="hyperdecks" aria-label="Open HyperDeck Monitoring in a separate window" title="Open HyperDeck Monitoring in a separate window"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8"/><path d="M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>OPEN IN WINDOW</span></button></div></div>
+  <div class="signalWorkspaceHead"><div><h2>HYPERDECK MONITORING</h2><p>Live deck, transport, timecode, and media-slot status.</p></div><div class="hyperdeckWorkspaceActions"><button id="hyperdeckUndockButton" class="workspaceUndockButton" type="button" data-action="undock-workspace" data-undock-workspace="hyperdecks" aria-label="Open HyperDeck Monitoring in a separate window" title="Open HyperDeck Monitoring in a separate window"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8"/><path d="M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>OPEN IN WINDOW</span></button></div></div>
   <aside id="hyperdeckViewerNotice" class="hyperdeckViewerNotice" aria-label="Viewer mode information" hidden>
    <span class="hyperdeckViewerNoticeIcon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.4h.01"/></svg></span>
    <div><strong>VIEWER MODE</strong><p>HyperDeck status comes from your ShowDesk Host. If the Host allows it, you can also send confirmed requests from the controller.</p></div>
@@ -102,10 +102,11 @@
   <div class="panel hyperdeckSetupPanel"><div class="head"><div><h2>CONNECT A HYPERDECK</h2><p>Enter the deck’s IP address to start monitoring.</p></div><span class="sub">HyperDeck Ethernet protocol · TCP 9993</span></div>
    <div class="hyperdeckForm"><label class="hyperdeckAddressField">HYPERDECK IP ADDRESS<input id="hyperdeckHost" inputmode="decimal" placeholder="192.168.1.50" aria-describedby="hyperdeckSettingsStatus" data-enter-action="add-hyperdeck"></label><label>NAME (OPTIONAL)<input id="hyperdeckName" maxlength="64" placeholder="HyperDeck" data-enter-action="add-hyperdeck"></label><button class="tinyAction primaryAction" type="button" data-action="add-hyperdeck"><span aria-hidden="true">＋</span> ADD HYPERDECK</button></div>
    <small id="hyperdeckSettingsStatus" role="status">The monitor shows live status. Open the optional controller to make confirmed changes to a deck.</small>
+   <div class="hyperdeckControllerLaunch"><button id="hyperdeckControllerToggle" class="tinyAction primaryAction" type="button" data-action="toggle-hyperdeck-controller" aria-expanded="false" aria-controls="hyperdeckControllerDrawer" hidden>OPEN CONTROLLER</button></div>
   </div>
   <div id="hyperdeckCards" class="hyperdeckCards"><div class="panel">Add a HyperDeck above to begin monitoring.</div></div>
   <aside id="hyperdeckControllerDrawer" class="hyperdeckControllerDrawer" aria-label="HyperDeck live controller" hidden>
-   <div class="hyperdeckTerminalTitlebar"><span aria-hidden="true"></span><div class="hyperdeckTerminalTitle"><strong>showdesk — showdesk@hyperdeck — ~ — zsh — 104×55</strong></div><button class="hyperdeckTerminalClose" type="button" data-action="close-hyperdeck-controller" aria-label="Close terminal">×</button></div>
+   <div class="hyperdeckTerminalTitlebar"><span aria-hidden="true"></span><div class="hyperdeckTerminalTitle"><strong>ShowDesk HyperDeck Console</strong></div><button class="hyperdeckTerminalClose" type="button" data-action="close-hyperdeck-controller" aria-label="Close terminal">×</button></div>
    <div class="hyperdeckTerminalScreen">
     <div id="hyperdeckControllerLog" class="hyperdeckControllerLog" role="log" aria-live="polite">
      <div class="hyperdeckTerminalSession"><span>Connected deck:</span><select id="hyperdeckControllerDeck" required aria-label="HyperDeck to control"></select></div>
@@ -113,7 +114,7 @@
      <div class="hyperdeckConsoleLine isWarning">Live control changes the selected HyperDeck; each change asks for confirmation.</div>
      <div class="hyperdeckConsoleLine isSystem">Commands: r record · s stop · p play · v preview · o output · n next · prev previous · ? status</div>
      <form id="hyperdeckControllerForm" class="hyperdeckControllerForm">
-      <span class="hyperdeckShellPrompt" aria-hidden="true">graceaudiodesk@showdesk <em>~</em> %</span>
+      <span class="hyperdeckShellPrompt" aria-hidden="true">$</span>
       <label class="hyperdeckControllerRequest"><span class="visuallyHidden">Command</span><input id="hyperdeckControllerInput" maxlength="120" autocomplete="off" placeholder="Type a command…" required></label>
       <button id="hyperdeckControllerSend" class="hyperdeckTerminalReturn" type="submit" aria-label="Review command">↵</button>
      </form>
